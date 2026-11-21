@@ -1,0 +1,38 @@
+# 文件名: .gitignore
+# 作 者: AI自动生成
+# 创建时间: 2026-11-21
+# 功能描述: Git 忽略规则，屏蔽编译产物、本地数据、调试脚本、备份与密钥配置
+# 作用域: 全局（仓库根目录）
+# 依赖关系: 无
+
+# 编译产物
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+.vs/
+
+# 运行时数据与缓存（含用户配置、API Key、截图与日志）
+data/
+*.log
+
+# 专用隔离目录
+DEBUG/
+backup/
+
+# 安装包中间产物（保留 dist 下的最终安装包）
+dist/*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# 本地环境与密钥
+.env
+.env.*
+!.env.example
+
+# 系统文件
+Thumbs.db
+Desktop.ini

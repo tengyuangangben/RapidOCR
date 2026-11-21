@@ -1,0 +1,26 @@
+# 文件名: pyproject.toml
+# 作 者: AI自动生成
+# 创建时间: 2026-08-05
+# 功能描述: 模联（ModLink）Python SDK 打包配置，支持 pip 安装与发布到内部 PyPI 源
+# 作用域: asr-platform/sdk/asr-sdk-python 模块
+# 依赖关系: 无
+[project]
+name = "asr-platform-sdk"
+version = "1.4.0"
+description = "模联（ModLink）Python SDK：语音转写/流式转写/语音合成/文本向量化/图像处理与生成统一API"
+authors = [{ name = "AI自动生成" }]
+requires-python = ">=3.8"
+# 中文注释：Pillow 是可选依赖，只用于在 binary 响应里解析输出分辨率。
+#   不装也能正常拿图（image_bytes 照常返回），只是 width/height 为空，
+#   故放在 optional 而非强制依赖——强制会让纯 ASR 用户也装上一套图像库。
+dependencies = ["requests>=2.28"]
+
+[project.optional-dependencies]
+image = ["Pillow>=9.0"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["asr_sdk*"]
