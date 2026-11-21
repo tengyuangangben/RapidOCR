@@ -17,15 +17,21 @@ using RapidOCR.Win.Core;
 
 namespace RapidOCR.Win.UI
 {
-    internal sealed class AiExplainForm : Form
+    internal sealed class AiExplainForm : Form, IThemeAware
     {
         private readonly Config _config;
         private readonly LlmService _llmService = new();
         private readonly PictureBox _previewBox = new();
+        private readonly Panel _previewPanel = new();
         private readonly RichTextBox _outputBox = new();
         private readonly MarkdownRenderer _markdownRenderer;
         private readonly TextBox _questionBox = new();
-        private readonly Button _askButton = new();
+        private readonly Label _inputHint = new();
+        private readonly Panel _inputPanel = new();
+        private readonly Panel _buttonPanel = new();
+        private readonly TableLayoutPanel _layoutPanel = new();
+        private readonly ThemedButton _askButton = new();
+        private readonly ThemedButton _closeButton = new();
         private readonly Label _statusLabel = new();
         private CancellationTokenSource _cancellation = new();
 
@@ -40,107 +46,126 @@ namespace RapidOCR.Win.UI
             _session = new ChatSession(CreateChatImage(screenshot));
 
             Text = "AI 解释 - RapidOCR";
+            Icon = AppIcon.Small;
             StartPosition = FormStartPosition.CenterScreen;
             Size = new Size(780, 640);
             MinimumSize = new Size(620, 480);
             TopMost = true;
             Font = new Font("Microsoft YaHei UI", 9F);
-            BackColor = Color.White;
+            BackColor = ThemeManager.Palette.Window;
 
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 4,
-                Padding = new Padding(10)
-            };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 176));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            _layoutPanel.Dock = DockStyle.Fill;
+            _layoutPanel.ColumnCount = 1;
+            _layoutPanel.RowCount = 4;
+            _layoutPanel.Padding = new Padding(10);
+            _layoutPanel.BackColor = ThemeManager.Palette.Window;
+            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 176));
+            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
+            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
 
-            var previewPanel = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(244, 246, 249),
-                Padding = new Padding(6),
-                Margin = new Padding(0, 0, 0, 8)
-            };
+            _previewPanel.Dock = DockStyle.Fill;
+            _previewPanel.BackColor = ThemeManager.Palette.SurfaceAlt;
+            _previewPanel.Padding = new Padding(6);
+            _previewPanel.Margin = new Padding(0, 0, 0, 8);
             _previewBox.Dock = DockStyle.Fill;
             _previewBox.SizeMode = PictureBoxSizeMode.Zoom;
-            _previewBox.BackColor = Color.FromArgb(244, 246, 249);
+            _previewBox.BackColor = ThemeManager.Palette.SurfaceAlt;
             _previewImage = new Bitmap(screenshot);
             _previewBox.Image = _previewImage;
-            previewPanel.Controls.Add(_previewBox);
+            _previewPanel.Controls.Add(_previewBox);
 
             _outputBox.Dock = DockStyle.Fill;
             _outputBox.ReadOnly = true;
-            _outputBox.BackColor = Color.FromArgb(250, 251, 253);
+            _outputBox.BackColor = ThemeManager.Palette.Card;
             _outputBox.BorderStyle = BorderStyle.FixedSingle;
             _outputBox.DetectUrls = true;
             _outputBox.Font = new Font("Microsoft YaHei UI", 10F);
             _outputBox.Margin = new Padding(0, 0, 0, 8);
             _markdownRenderer = new MarkdownRenderer(_outputBox);
-            AppendMessage("【提示】", "截图已就绪。输入问题后点击“提问”，可直接追问。关闭窗口后本次对话自动清空。", Color.FromArgb(90, 98, 110));
+            AppendMessage("【提示】", "截图已就绪。输入问题后点击“提问”，可直接追问。关闭窗口后本次对话自动清空。",
+                ThemeManager.Palette.TextSecondary);
 
-            var inputPanel = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 6) };
-            var inputHint = new Label
-            {
-                Text = "问题（Ctrl+Enter 发送，留空则默认解释截图内容）",
-                Dock = DockStyle.Top,
-                Height = 20,
-                ForeColor = Color.FromArgb(90, 98, 110)
-            };
+            _inputPanel.Dock = DockStyle.Fill;
+            _inputPanel.Margin = new Padding(0, 0, 0, 6);
+            _inputPanel.BackColor = ThemeManager.Palette.Window;
+            _inputHint.Text = "问题（Ctrl+Enter 发送，留空则默认解释截图内容）";
+            _inputHint.Dock = DockStyle.Top;
+            _inputHint.Height = 20;
+            _inputHint.Tag = "muted";
+            _inputHint.ForeColor = ThemeManager.Palette.TextSecondary;
             _questionBox.Dock = DockStyle.Fill;
             _questionBox.Multiline = true;
             _questionBox.ScrollBars = ScrollBars.Vertical;
             _questionBox.Font = new Font("Microsoft YaHei UI", 10F);
             _questionBox.KeyDown += OnQuestionKeyDown;
-            inputPanel.Controls.Add(_questionBox);
-            inputPanel.Controls.Add(inputHint);
+            _inputPanel.Controls.Add(_questionBox);
+            _inputPanel.Controls.Add(_inputHint);
 
-            var buttonPanel = new Panel { Dock = DockStyle.Fill };
+            _buttonPanel.Dock = DockStyle.Fill;
+            _buttonPanel.BackColor = ThemeManager.Palette.Window;
             _statusLabel.AutoSize = false;
             _statusLabel.Dock = DockStyle.Fill;
-            _statusLabel.ForeColor = Color.FromArgb(120, 128, 140);
+            _statusLabel.ForeColor = ThemeManager.Palette.TextSecondary;
+            _statusLabel.Tag = "muted";
             _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
             _statusLabel.Text = BuildStatusText();
             _statusLabel.Padding = new Padding(2, 0, 0, 0);
 
             _askButton.Text = "提问";
+            _askButton.Primary = true;
             _askButton.Size = new Size(88, 32);
             _askButton.Dock = DockStyle.Right;
-            _askButton.BackColor = Color.FromArgb(58, 110, 200);
-            _askButton.ForeColor = Color.White;
-            _askButton.FlatStyle = FlatStyle.Flat;
-            _askButton.FlatAppearance.BorderSize = 0;
             _askButton.Click += (_, __) => _ = AskAsync();
 
-            var closeButton = new Button
-            {
-                Text = "关闭",
-                Size = new Size(70, 32),
-                Dock = DockStyle.Right,
-                FlatStyle = FlatStyle.Flat
-            };
-            closeButton.Click += (_, __) => Close();
+            _closeButton.Text = "关闭";
+            _closeButton.Size = new Size(76, 32);
+            _closeButton.Dock = DockStyle.Right;
+            _closeButton.Click += (_, __) => Close();
 
-            buttonPanel.Controls.Add(_statusLabel);
-            buttonPanel.Controls.Add(_askButton);
-            buttonPanel.Controls.Add(closeButton);
+            _buttonPanel.Controls.Add(_statusLabel);
+            _buttonPanel.Controls.Add(_askButton);
+            _buttonPanel.Controls.Add(_closeButton);
 
-            layout.Controls.Add(previewPanel, 0, 0);
-            layout.Controls.Add(_outputBox, 0, 1);
-            layout.Controls.Add(inputPanel, 0, 2);
-            layout.Controls.Add(buttonPanel, 0, 3);
-            Controls.Add(layout);
+            _layoutPanel.Controls.Add(_previewPanel, 0, 0);
+            _layoutPanel.Controls.Add(_outputBox, 0, 1);
+            _layoutPanel.Controls.Add(_inputPanel, 0, 2);
+            _layoutPanel.Controls.Add(_buttonPanel, 0, 3);
+            Controls.Add(_layoutPanel);
 
             // 子控件全部就绪后再启用 DPI 缩放，保证行列尺寸与字体同步放大
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
 
+            ThemeManager.Apply(this);
+            ThemeManager.ThemeChanged += OnThemeChanged;
             FormClosed += OnFormClosedEvent;
             Shown += (_, __) => _questionBox.Focus();
+        }
+
+        private void OnThemeChanged(object? sender, EventArgs e)
+        {
+            ThemeManager.Apply(this);
+        }
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            BackColor = palette.Window;
+            _layoutPanel.BackColor = palette.Window;
+            _previewPanel.BackColor = palette.SurfaceAlt;
+            _previewBox.BackColor = palette.SurfaceAlt;
+            _outputBox.BackColor = palette.Card;
+            _outputBox.ForeColor = palette.TextPrimary;
+            _inputPanel.BackColor = palette.Window;
+            _buttonPanel.BackColor = palette.Window;
+            _inputHint.ForeColor = palette.TextSecondary;
+            _statusLabel.ForeColor = palette.TextSecondary;
+            _questionBox.BackColor = palette.Input;
+            _questionBox.ForeColor = palette.TextPrimary;
+            _askButton.Primary = true;
+            ThemeManager.ApplyScrollBarTheme(_outputBox);
+            ThemeManager.ApplyScrollBarTheme(_questionBox);
+            Invalidate(true);
         }
 
         /// <summary>热键再次按下时替换截图并开启一轮新的内存会话。</summary>
@@ -163,7 +188,7 @@ namespace RapidOCR.Win.UI
             _session = new ChatSession(CreateChatImage(screenshot));
             _outputBox.Clear();
             _questionBox.Clear();
-            AppendMessage("【提示】", "截图已更新，之前的对话已清空。", Color.FromArgb(90, 98, 110));
+            AppendMessage("【提示】", "截图已更新，之前的对话已清空。", ThemeManager.Palette.TextSecondary);
             _statusLabel.Text = BuildStatusText();
             _questionBox.Focus();
         }
@@ -178,7 +203,7 @@ namespace RapidOCR.Win.UI
             _busy = true;
             _askButton.Enabled = false;
             _statusLabel.Text = "正在请求 AI…";
-            AppendMessage("【你】", question, Color.FromArgb(0, 102, 204));
+            AppendMessage("【你】", question, ThemeManager.Palette.Accent);
             _questionBox.Clear();
 
             try
@@ -195,7 +220,7 @@ namespace RapidOCR.Win.UI
             }
             catch (Exception exception)
             {
-                AppendMessage("【错误】", exception.Message, Color.Firebrick);
+                AppendMessage("【错误】", exception.Message, ThemeManager.Palette.Error);
             }
             finally
             {
@@ -235,7 +260,7 @@ namespace RapidOCR.Win.UI
             _outputBox.SelectionStart = _outputBox.TextLength;
             _outputBox.SelectionLength = 0;
             _outputBox.SelectionFont = _outputBox.Font;
-            _outputBox.SelectionColor = Color.FromArgb(0, 102, 204);
+            _outputBox.SelectionColor = ThemeManager.Palette.Accent;
             _outputBox.AppendText("【AI】" + Environment.NewLine);
             _markdownRenderer.Append(markdown);
             _outputBox.SelectionStart = _outputBox.TextLength;
@@ -255,6 +280,7 @@ namespace RapidOCR.Win.UI
         {
             // 关闭即结束会话：取消在途请求并清空内存上下文
             _closed = true;
+            ThemeManager.ThemeChanged -= OnThemeChanged;
             _cancellation.Cancel();
             try { _markdownRenderer.Dispose(); } catch { }
             _session.Clear();

@@ -17,14 +17,15 @@ namespace RapidOCR.Win.UI
 {
     internal sealed class MarkdownRenderer : IDisposable
     {
-        private static readonly Color TextColor = Color.FromArgb(32, 32, 32);
-        private static readonly Color HeadingColor = Color.FromArgb(28, 56, 120);
-        private static readonly Color MutedColor = Color.FromArgb(110, 118, 130);
-        private static readonly Color LinkColor = Color.FromArgb(0, 102, 204);
-        private static readonly Color InlineCodeColor = Color.FromArgb(165, 55, 45);
-        private static readonly Color InlineCodeBackground = Color.FromArgb(242, 243, 247);
-        private static readonly Color CodeBlockColor = Color.FromArgb(55, 60, 68);
-        private static readonly Color CodeBlockBackground = Color.FromArgb(244, 246, 250);
+        private static ThemePalette Palette => ThemeManager.Palette;
+        private static Color TextColor => Palette.TextPrimary;
+        private static Color HeadingColor => Palette.TextPrimary;
+        private static Color MutedColor => Palette.TextMuted;
+        private static Color LinkColor => Palette.Accent;
+        private static Color InlineCodeColor => Palette.Error;
+        private static Color InlineCodeBackground => Palette.SurfaceHover;
+        private static Color CodeBlockColor => Palette.TextSecondary;
+        private static Color CodeBlockBackground => Palette.Input;
 
         private static readonly string[] InlineMarkers = { "***", "___", "**", "__", "~~", "`", "*", "_", "[", "\\" };
 

@@ -125,10 +125,32 @@ namespace RapidOCR.Win.Core
         /// <summary>平台 API Key，仅保存在本机配置文件中。</summary>
         public string PlatformApiKey { get; set; } = string.Empty;
 
+        // ---------- 界面主题 ----------
+        /// <summary>界面主题：system（跟随系统）/ light（浅色）/ dark（深色）。</summary>
+        public string Theme { get; set; } = "system";
+
         // ---------- 翻译参数 ----------
+        /// <summary>翻译服务提供方：platform（模联，默认）/ baidu（百度）/ tencent（腾讯云）。</summary>
+        public string TranslationProvider { get; set; } = "platform";
+
         public string TranslationModel { get; set; } = "hymt2-translate";
         public string TranslationSourceLang { get; set; } = "自动识别";
         public string TranslationTargetLang { get; set; } = "中文";
+
+        /// <summary>百度翻译开放平台 AppID。</summary>
+        public string BaiduAppId { get; set; } = string.Empty;
+
+        /// <summary>百度翻译开放平台密钥。</summary>
+        public string BaiduSecretKey { get; set; } = string.Empty;
+
+        /// <summary>腾讯云 API 密钥 SecretId。</summary>
+        public string TencentSecretId { get; set; } = string.Empty;
+
+        /// <summary>腾讯云 API 密钥 SecretKey。</summary>
+        public string TencentSecretKey { get; set; } = string.Empty;
+
+        /// <summary>腾讯云机器翻译地域，默认广州。</summary>
+        public string TencentRegion { get; set; } = "ap-guangzhou";
 
         /// <summary>翻译浮窗显示方式：translation（仅译文）/ bilingual（原文对照）。</summary>
         public string TranslationDisplayMode { get; set; } = "translation";
@@ -231,6 +253,18 @@ namespace RapidOCR.Win.Core
             if (string.IsNullOrWhiteSpace(AiModel)) AiModel = "qwen3.8-27b";
             if (string.IsNullOrWhiteSpace(AiSystemPrompt)) AiSystemPrompt = DefaultSystemPrompt;
             if (AiMaxContextTokens < 1024) AiMaxContextTokens = 8192;
+
+            var theme = (Theme ?? string.Empty).Trim().ToLowerInvariant();
+            Theme = theme is "light" or "dark" ? theme : "system";
+
+            var translationProvider = (TranslationProvider ?? string.Empty).Trim().ToLowerInvariant();
+            TranslationProvider = translationProvider is "baidu" or "tencent" ? translationProvider : "platform";
+            if (string.IsNullOrWhiteSpace(TencentRegion)) TencentRegion = "ap-guangzhou";
+            BaiduAppId = (BaiduAppId ?? string.Empty).Trim();
+            BaiduSecretKey = (BaiduSecretKey ?? string.Empty).Trim();
+            TencentSecretId = (TencentSecretId ?? string.Empty).Trim();
+            TencentSecretKey = (TencentSecretKey ?? string.Empty).Trim();
+            TencentRegion = (TencentRegion ?? string.Empty).Trim();
 
             var provider = (AiProvider ?? string.Empty).Trim().ToLowerInvariant();
             AiProvider = provider is "openai" or "anthropic" ? provider : "platform";

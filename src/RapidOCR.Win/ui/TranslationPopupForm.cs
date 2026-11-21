@@ -16,7 +16,7 @@ using System.Windows.Forms;
 
 namespace RapidOCR.Win.UI
 {
-    internal sealed partial class TranslationPopupForm : Form
+    internal sealed partial class TranslationPopupForm : Form, IThemeAware
     {
         private const int WmNcLButtonDown = 0x00A1;
         private const int HtCaption = 0x0002;
@@ -30,12 +30,14 @@ namespace RapidOCR.Win.UI
         private readonly Panel _contentPanel = new();
         private readonly TextBox _textBox = new();
         private readonly Label _statusLabel = new();
-        private readonly Button _copyButton = new();
+        private readonly ThemedButton _copyButton = new();
         private readonly Panel _headerPanel = new();
         private readonly Panel _footerPanel;
         private readonly Font _cellFont = new("Microsoft YaHei UI", 10F);
+        private readonly ThemedButton _closeButton = new();
         private TableLayoutPanel? _bilingualTable;
         private string _copyTarget = string.Empty;
+        private bool _plainTextIsError;
 
         public TranslationPopupForm(IReadOnlyList<string> sourceLines, string targetLanguage, string displayMode)
         {
@@ -43,6 +45,7 @@ namespace RapidOCR.Win.UI
             _targetLanguage = string.IsNullOrWhiteSpace(targetLanguage) ? "中文" : targetLanguage;
             _bilingual = string.Equals(displayMode, "bilingual", StringComparison.OrdinalIgnoreCase);
 
+            Icon = AppIcon.Load(32);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -70,6 +73,10 @@ namespace RapidOCR.Win.UI
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
 
+            ThemeManager.Apply(this);
+            ThemeManager.ThemeChanged += OnThemeChanged;
+            FormClosed += (_, __) => ThemeManager.ThemeChanged -= OnThemeChanged;
+
             KeyPreview = true;
             KeyDown += (_, eventArgs) =>
             {
@@ -77,18 +84,46 @@ namespace RapidOCR.Win.UI
             };
         }
 
+        private void OnThemeChanged(object? sender, EventArgs e)
+        {
+            ThemeManager.Apply(this);
+        }
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            BackColor = palette.Card;
+            _contentPanel.BackColor = palette.Card;
+            _headerPanel.BackColor = palette.SurfaceAlt;
+            _footerPanel.BackColor = palette.Card;
+
+            _textBox.BackColor = palette.Card;
+            _textBox.ForeColor = _plainTextIsError ? palette.Error : palette.TextPrimary;
+
+            _statusLabel.ForeColor = palette.TextSecondary;
+            _statusLabel.Tag = "muted";
+            _copyButton.Primary = true;
+            _closeButton.Primary = false;
+
+            if (_bilingualTable != null)
+            {
+                _bilingualTable.BackColor = palette.Card;
+            }
+
+            Invalidate(true);
+        }
+
         private void BuildHeader()
         {
             _headerPanel.Dock = DockStyle.Top;
             _headerPanel.Height = 36;
-            _headerPanel.BackColor = Color.FromArgb(40, 46, 58);
+            _headerPanel.BackColor = ThemeManager.Palette.SurfaceAlt;
             _headerPanel.Cursor = Cursors.SizeAll;
             _headerPanel.MouseDown += OnHeaderMouseDown;
 
             var titleLabel = new Label
             {
                 Text = $"翻译 · {_targetLanguage} · {(_bilingual ? "原文对照" : "仅译文")}",
-                ForeColor = Color.White,
+                ForeColor = ThemeManager.Palette.TextPrimary,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(12, 0, 0, 0),
@@ -99,7 +134,7 @@ namespace RapidOCR.Win.UI
             var dragHint = new Label
             {
                 Text = "按住拖动",
-                ForeColor = Color.FromArgb(120, 128, 140),
+                ForeColor = ThemeManager.Palette.TextMuted,
                 Dock = DockStyle.Right,
                 Width = 76,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -108,26 +143,20 @@ namespace RapidOCR.Win.UI
             dragHint.MouseDown += OnHeaderMouseDown;
 
             // 右上角关闭按钮，使用停靠布局避免高 DPI 或缩放后位置漂移
-            var closeButton = new Button
-            {
-                Text = "×",
-                FlatStyle = FlatStyle.Flat,
-                ForeColor = Color.White,
-                BackColor = Color.Transparent,
-                Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold),
-                Dock = DockStyle.Right,
-                Width = 42,
-                TabStop = false,
-                Cursor = Cursors.Hand
-            };
-            closeButton.FlatAppearance.BorderSize = 0;
-            closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(200, 60, 60);
-            closeButton.Click += (_, __) => Close();
+            _closeButton.Text = "×";
+            _closeButton.Primary = false;
+            _closeButton.Subtle = true;
+            _closeButton.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
+            _closeButton.Dock = DockStyle.Right;
+            _closeButton.Width = 42;
+            _closeButton.TabStop = false;
+            _closeButton.Cursor = Cursors.Hand;
+            _closeButton.Click += (_, __) => Close();
 
             // 先加 Fill，再加 Right：后添加的按钮优先占据右侧，关闭按钮始终贴在最右
             _headerPanel.Controls.Add(titleLabel);
             _headerPanel.Controls.Add(dragHint);
-            _headerPanel.Controls.Add(closeButton);
+            _headerPanel.Controls.Add(_closeButton);
         }
 
         private void BuildContent()
@@ -135,36 +164,35 @@ namespace RapidOCR.Win.UI
             _contentPanel.Dock = DockStyle.Fill;
             _contentPanel.AutoScroll = true;
             _contentPanel.Padding = new Padding(12, 6, 12, 6);
-            _contentPanel.BackColor = Color.FromArgb(28, 32, 40);
+            _contentPanel.BackColor = ThemeManager.Palette.Card;
 
             _textBox.Dock = DockStyle.Fill;
             _textBox.Multiline = true;
             _textBox.ReadOnly = true;
             _textBox.ScrollBars = ScrollBars.Vertical;
             _textBox.BorderStyle = BorderStyle.None;
-            _textBox.BackColor = Color.FromArgb(28, 32, 40);
-            _textBox.ForeColor = Color.White;
+            _textBox.BackColor = ThemeManager.Palette.Card;
+            _textBox.ForeColor = ThemeManager.Palette.TextPrimary;
             _textBox.Font = new Font("Microsoft YaHei UI", 11F);
             _textBox.Text = "翻译中…";
+            _textBox.Tag = "custom";
             _contentPanel.Controls.Add(_textBox);
         }
 
         private void BuildFooter()
         {
             _copyButton.Text = "复制译文";
-            _copyButton.FlatStyle = FlatStyle.Flat;
-            _copyButton.ForeColor = Color.White;
-            _copyButton.BackColor = Color.FromArgb(58, 110, 200);
+            _copyButton.Primary = true;
             _copyButton.Size = new Size(88, 30);
             _copyButton.Dock = DockStyle.Right;
             _copyButton.Cursor = Cursors.Hand;
             _copyButton.Enabled = false;
-            _copyButton.FlatAppearance.BorderSize = 0;
             _copyButton.Click += OnCopyClicked;
 
             _statusLabel.AutoSize = false;
             _statusLabel.Dock = DockStyle.Fill;
-            _statusLabel.ForeColor = Color.FromArgb(150, 158, 170);
+            _statusLabel.ForeColor = ThemeManager.Palette.TextSecondary;
+            _statusLabel.Tag = "muted";
             _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
             _statusLabel.Text = StatusTip;
         }
@@ -239,7 +267,7 @@ namespace RapidOCR.Win.UI
                 _bilingualTable.Dispose();
                 _bilingualTable = null;
             }
-            ShowPlainText("翻译失败：" + message, Color.FromArgb(255, 150, 150));
+            ShowPlainText("翻译失败：" + message, ThemeManager.Palette.Error, isError: true);
             _statusLabel.Text = "请检查平台配置或网络";
         }
 
@@ -266,7 +294,7 @@ namespace RapidOCR.Win.UI
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                BackColor = Color.FromArgb(28, 32, 40),
+                BackColor = ThemeManager.Palette.Card,
                 Location = new Point(_contentPanel.Padding.Left, _contentPanel.Padding.Top),
                 Width = columnWidth * 2 + 16,
                 ColumnCount = 2,
@@ -285,8 +313,8 @@ namespace RapidOCR.Win.UI
                 var pair = pairs[index];
                 var row = index + 1;
                 table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                table.Controls.Add(CreateCellLabel(pair.Original, Color.FromArgb(190, 198, 210), columnWidth), 0, row);
-                table.Controls.Add(CreateCellLabel(pair.Translated, Color.FromArgb(225, 235, 255), columnWidth), 1, row);
+                table.Controls.Add(CreateCellLabel(pair.Original, columnWidth, "muted"), 0, row);
+                table.Controls.Add(CreateCellLabel(pair.Translated, columnWidth, null), 1, row);
             }
 
             _bilingualTable = table;
@@ -320,20 +348,24 @@ namespace RapidOCR.Win.UI
             {
                 Text = text,
                 AutoSize = true,
-                ForeColor = Color.FromArgb(140, 150, 165),
+                ForeColor = ThemeManager.Palette.TextMuted,
+                Tag = "muted",
                 Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold),
                 Margin = new Padding(4, 2, 4, 6)
             };
         }
 
-        private Label CreateCellLabel(string text, Color color, int columnWidth)
+        private Label CreateCellLabel(string text, int columnWidth, string? role)
         {
             return new Label
             {
                 Text = string.IsNullOrEmpty(text) ? " " : text,
                 AutoSize = true,
                 MaximumSize = new Size(columnWidth - 10, 0),
-                ForeColor = color,
+                ForeColor = role == "muted"
+                    ? ThemeManager.Palette.TextSecondary
+                    : ThemeManager.Palette.TextPrimary,
+                Tag = role,
                 Font = _cellFont,
                 Margin = new Padding(4, 3, 4, 3)
             };

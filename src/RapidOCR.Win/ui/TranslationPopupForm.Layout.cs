@@ -20,8 +20,9 @@ namespace RapidOCR.Win.UI
         private float UiScale => DeviceDpi > 0 ? DeviceDpi / 96F : 1F;
 
         /// <summary>切换到纯文本视图，并按文本内容自动调整窗口尺寸。</summary>
-        private void ShowPlainText(string text, Color color)
+        private void ShowPlainText(string text, Color color, bool isError = false)
         {
+            _plainTextIsError = isError;
             _textBox.Visible = true;
             _textBox.ForeColor = color;
             _textBox.Text = text;

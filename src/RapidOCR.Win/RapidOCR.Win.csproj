@@ -12,5 +12,11 @@
     <Content Include="..\OCRlogo.ico">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
+    <EmbeddedResource Include="..\saoma.png">
+      <LogicalName>RapidOCR.Win.Resources.saoma.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\OCRlogo.ico">
+      <LogicalName>RapidOCR.Win.Resources.OCRlogo.ico</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>

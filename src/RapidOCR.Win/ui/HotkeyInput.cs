@@ -12,7 +12,7 @@ using RapidOCR.Win.Core;
 
 namespace RapidOCR.Win.UI
 {
-    internal sealed class HotkeyInput : UserControl
+    internal sealed class HotkeyInput : UserControl, IThemeAware
     {
         private readonly TextBox _textBox = new()
         {
@@ -47,6 +47,16 @@ namespace RapidOCR.Win.UI
 
         /// <summary>返回当前绑定的副本，调用方修改不会影响控件内部状态。</summary>
         public HotkeyBinding Binding => _binding.Clone();
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            BackColor = palette.Card;
+            _textBox.BackColor = palette.Input;
+            _textBox.ForeColor = palette.TextPrimary;
+            _textBox.BorderStyle = BorderStyle.FixedSingle;
+            _winCheckBox.BackColor = palette.Card;
+            _winCheckBox.ForeColor = palette.TextPrimary;
+        }
 
         public void LoadBinding(HotkeyBinding binding)
         {

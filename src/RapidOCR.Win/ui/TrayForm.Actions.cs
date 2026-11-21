@@ -58,8 +58,8 @@ namespace RapidOCR.Win.UI
             }
             finally
             {
-                if (_config.CleanImagesOnStart || _config.CleanImagesOnExit)
-                    TryDeleteCaptureFiles(captureFile);
+                // 每次识别结束立即删除本次截图与缩放/增强临时图，不受清理开关影响
+                TryDeleteCaptureFiles(captureFile);
                 RestoreToolbar(toolbarWasVisible);
                 _capturing = false;
             }

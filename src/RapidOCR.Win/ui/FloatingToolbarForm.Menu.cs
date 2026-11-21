@@ -18,17 +18,24 @@ namespace RapidOCR.Win.UI
         {
             var menu = new ContextMenuStrip
             {
-                BackColor = Color.FromArgb(32, 36, 44),
-                ForeColor = Color.White,
-                ShowImageMargin = false,
-                Renderer = new ToolStripProfessionalRenderer(new DarkMenuColorTable())
+                ShowImageMargin = false
             };
-            menu.Items.Add(new ToolStripMenuItem("设置") { ForeColor = Color.White });
+            menu.Items.Add(new ToolStripMenuItem("设置"));
             menu.Items[0].Click += (_, __) => SettingsRequested?.Invoke(this, EventArgs.Empty);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(new ToolStripMenuItem("隐藏悬浮球") { ForeColor = Color.White });
+            menu.Items.Add(new ToolStripMenuItem("隐藏悬浮球"));
             menu.Items[2].Click += (_, __) => HideRequested?.Invoke(this, EventArgs.Empty);
+            ThemeManager.ApplyMenu(menu);
             return menu;
+        }
+
+        /// <summary>主题切换后刷新右键菜单配色。</summary>
+        private void ApplyMenuTheme()
+        {
+            if (_contextMenu != null && !_contextMenu.IsDisposed)
+            {
+                ThemeManager.ApplyMenu(_contextMenu);
+            }
         }
 
         /// <summary>无激活窗口上的右键菜单不会因点击外部自动关闭，用轻量定时器补齐。</summary>
@@ -50,25 +57,6 @@ namespace RapidOCR.Win.UI
         private static bool IsEscapeDown()
         {
             return (GetAsyncKeyState(0x1B) & 0x8000) != 0;
-        }
-
-        private sealed class DarkMenuColorTable : ProfessionalColorTable
-        {
-            private static readonly Color Background = Color.FromArgb(32, 36, 44);
-            private static readonly Color Selected = Color.FromArgb(58, 74, 104);
-            private static readonly Color Border = Color.FromArgb(64, 72, 88);
-
-            public override Color ToolStripDropDownBackground => Background;
-            public override Color ImageMarginGradientBegin => Background;
-            public override Color ImageMarginGradientMiddle => Background;
-            public override Color ImageMarginGradientEnd => Background;
-            public override Color MenuBorder => Border;
-            public override Color MenuItemBorder => Color.FromArgb(70, 100, 160);
-            public override Color MenuItemSelected => Selected;
-            public override Color MenuItemSelectedGradientBegin => Selected;
-            public override Color MenuItemSelectedGradientEnd => Selected;
-            public override Color SeparatorDark => Border;
-            public override Color SeparatorLight => Border;
         }
 
         [DllImport("user32.dll")]

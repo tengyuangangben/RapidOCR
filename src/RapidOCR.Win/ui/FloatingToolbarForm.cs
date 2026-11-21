@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 namespace RapidOCR.Win.UI
 {
-    internal sealed partial class FloatingToolbarForm : Form
+    internal sealed partial class FloatingToolbarForm : Form, IThemeAware
     {
         private sealed record ToolbarAction(string Glyph, string Name, Action Invoke);
 
@@ -64,6 +64,7 @@ namespace RapidOCR.Win.UI
 
         public FloatingToolbarForm()
         {
+            Icon = AppIcon.Load(32);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
@@ -100,12 +101,16 @@ namespace RapidOCR.Win.UI
             _menuWatchdog.Tick += OnMenuWatchdogTick;
             FormClosed += (_, __) =>
             {
+                ThemeManager.ThemeChanged -= OnThemeChanged;
                 _menuWatchdog.Dispose();
                 _contextMenu.Dispose();
             };
 
             _hoverTimer.Tick += OnHoverTimerTick;
             _hoverTimer.Start();
+
+            ThemeManager.Apply(this);
+            ThemeManager.ThemeChanged += OnThemeChanged;
 
             _mainCenterScreen = new Point(180, 180);
             UpdateMetrics();
@@ -123,6 +128,18 @@ namespace RapidOCR.Win.UI
         public Point MainIconScreenLocation => new(
             _mainCenterScreen.X - _mainDiameter / 2,
             _mainCenterScreen.Y - _mainDiameter / 2);
+
+        private void OnThemeChanged(object? sender, EventArgs e)
+        {
+            ThemeManager.Apply(this);
+        }
+
+        public void ApplyTheme(ThemePalette palette)
+        {
+            BackColor = palette.Window;
+            ApplyMenuTheme();
+            Invalidate();
+        }
 
         /// <summary>按保存坐标放置主图标；坐标失效时回退到主屏右侧居中。</summary>
         public void ApplySavedPosition(int left, int top)

@@ -10,7 +10,7 @@
 
 # RapidOCR 轻量桌面 OCR 与翻译助手
 
-> 版本号：V1.2.1 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
+> 版本号：V1.4.1 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
 
 ---
 
@@ -40,8 +40,11 @@ RapidOCR 是一款**常驻系统托盘、离线优先**的轻量桌面工具。�
 | AI Markdown 渲染 | - | 标题、粗体、列表、行内代码、代码块等以富文本展示，不再显示 Markdown 原文符号 |
 | 排版保留 | - | 按识别框坐标聚类分行，输出纯文本 + HTML Format |
 | 识别增强降级 | - | 识别行数不足时自动对原图/灰度增强图重试，取最优结果 |
-| 独立快捷键 | - | 四个能力各自配置组合键，保存时统一校验冲突与重复 |
-| 翻译服务 | - | 对接模联平台 `POST /v1/translate`，默认模型 `hymt2-translate` |
+| 独立快捷键 | - | 四个能力各自配置组合键，统一在「键侠专区」管理，保存时校验冲突与重复 |
+| 键侠专区 | - | 集中配置所有功能的全局快捷键，后续新增功能统一扩展 |
+| 翻译服务 | - | 默认模联平台 `POST /v1/translate`，可切换百度翻译、腾讯云机器翻译 TMT |
+| 界面主题 | - | 支持跟随系统 / 浅色 / 深色，设置、翻译浮窗、AI 窗口、悬浮球与托盘菜单统一换肤 |
+| 支持作者 | - | 独立页面展示收款码、支持文案与联系邮箱，支持复制邮箱与一键邮件联系 |
 | AI 提供方 | - | 支持模联平台、自定义 OpenAI 兼容、自定义 Anthropic 兼容接口 |
 | 多模态输入 | - | AI 解释会把截图以 base64 图片发送给支持视觉的模型 |
 | 上下文控制 | - | 可配置单次会话上下文 token 上限，超出后自动裁剪最早追问 |
@@ -152,11 +155,14 @@ ChatSession 组装首轮图片 + 历史问答，并按配置 token 上限裁剪
 | `src/RapidOCR.Win/core/CaptureService.cs` | 系统截图取图、区域截图、像素格式归一化 |
 | `src/RapidOCR.Win/core/OcrService.cs` | 引擎定位、OCR 调用、增强重试、排版重建 |
 | `src/RapidOCR.Win/core/ClipboardService.cs` | 纯文本 + HTML Format 剪贴板写入 |
-| `src/RapidOCR.Win/core/TranslateService.cs` | 平台翻译接口客户端与错误提示 |
+| `src/RapidOCR.Win/core/TranslateService.cs` | 翻译服务门面，按配置选择平台并处理行对齐与回退 |
+| `src/RapidOCR.Win/core/translation/` | 模联、百度、腾讯云翻译实现与语言代码映射 |
+| `src/RapidOCR.Win/ui/theme/` | 全局主题调色板、主题管理器与现代自绘控件 |
 | `src/RapidOCR.Win/core/LlmService.cs` | OpenAI / Anthropic 协议适配、多模态图片、错误提示 |
 | `src/RapidOCR.Win/core/ChatSession.cs` | 内存会话、token 估算与历史裁剪 |
 | `src/RapidOCR.Win/core/SelectionWatcher.cs` | 全局鼠标拖选监听 |
-| `src/RapidOCR.Win/ui/SettingsForm.cs` | 通用/翻译/AI 三个标签页的设置界面 |
+| `src/RapidOCR.Win/ui/SettingsForm.cs` | 左侧导航、主题预览、保存校验与配置读写 |
+| `src/RapidOCR.Win/ui/SettingsForm.Pages.cs` | 通用/翻译/AI/键侠专区/支持作者五个设置页面 |
 | `src/RapidOCR.Win/ui/HotkeyInput.cs` | 快捷键捕获控件（含 Win 修饰键） |
 | `src/RapidOCR.Win/ui/TranslationPopupForm.cs` | 翻译结果浮窗 |
 | `src/RapidOCR.Win/ui/AiExplainForm.cs` | AI 解释问答窗口 |
@@ -244,32 +250,44 @@ iscc installer/rapidocr.iss
 
 ### 设置说明
 
-托盘右键 →「设置」，界面分为三个标签页：
+托盘右键 →「设置」，界面采用左侧导航 + 卡片式布局，分为五个页面：
 
-**通用**
+**通用设置**
 
-- **OCR 识别快捷键**：点击输入框后按下目标组合键；Win 键需勾选右侧复选框。默认 `Ctrl+Shift+A`。
-- **缓存清理**：启动/退出时清理截图缓存与最近识别输出。
+- **主题**：跟随系统 / 浅色 / 深色，切换后即时应用；跟随系统会响应 Windows 明暗模式变化。
+- **缓存与启动**：识别、截图翻译、划词翻译结束后会立即删除本次截图及缩放/增强临时图；勾选后还会在启动/退出时清扫历史缓存与识别输出。AI 解释的截图与对话仅保存在内存，关闭窗口即释放。
 - **开机自启动**：写入注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`。
 - **显示桌面浮窗工具栏**：控制圆形 R 悬浮球的显示与隐藏。
 
-**翻译**
+**翻译服务**
 
-- **平台服务**：接口地址（如 `http://192.168.1.10:8100`，也可填完整 `/v1/translate` 端点）与 API Key。
-- **翻译参数**：模型（默认 `hymt2-translate`）、源语言（默认「自动识别」）、目标语言（默认「中文」）。
+- **服务提供方**：模联平台（默认）/ 百度翻译开放平台 / 腾讯云机器翻译 TMT。
+- **模联平台**：填写接口地址（如 `http://192.168.1.10:8100`，也可填完整 `/v1/translate` 端点）、API Key 与模型（默认 `hymt2-translate`）。
+- **百度翻译**：填写开放平台 AppID 与密钥；标准版免费额度即可满足日常使用。
+- **腾讯云 TMT**：填写 SecretId、SecretKey 与地域（默认 `ap-guangzhou`）。
+- **翻译参数**：源语言（默认「自动识别」）、目标语言（默认「中文」）；语言使用全称，程序会自动转换为各平台代码。
 - **显示方式**：仅译文 / 原文对照（左侧原文、右侧译文，按行对齐）。
-- **独立快捷键**：截图翻译、划词翻译。
-- 语言必须使用全称（中文、英语、日语等），不要填 `zh` / `en` 代码。
 
-**AI**
+**AI 解释**
 
 - **提供方**：模联平台（OpenAI 兼容）/ 自定义 OpenAI 兼容 / 自定义 Anthropic 兼容。
-- 选择模联平台时，复用「翻译」页的平台地址与 API Key；自定义时填写各自的地址、Key 与模型。
+- 选择模联平台时，复用「翻译服务」页的平台地址与 API Key；自定义时填写各自的地址、Key 与模型。
 - **上下文上限**：默认 8192 token，仅本次会话生效，关闭窗口即清空。
 - **系统提示词**：可自定义 AI 解释的角色与回答风格。
-- **独立快捷键**：AI 解释。
 
-> 安全提示：API Key 以明文保存在本机 `settings.json` 中，请勿把该文件或安装目录分享给他人。
+**键侠专区**
+
+- **全局快捷键**：集中配置 OCR 识别（默认 `Ctrl+Shift+A`）、截图翻译（`Ctrl+Shift+F`）、划词翻译（`Ctrl+Shift+D`）、AI 解释（`Ctrl+Shift+E`）。
+- 点击输入框后按下组合键录入；Win 键需勾选右侧复选框。
+- 保存时统一校验四个快捷键是否重复或冲突；后续新增功能会继续加入此页。
+
+**支持作者**
+
+- 展示收款码与支持文案，可扫码请作者喝杯奶茶。
+- 联系邮箱 `syncmeet@outlook.com`，支持一键复制与 mailto 邮件联系。
+- 显示当前版本与作者信息。
+
+> 安全提示：API Key 与各平台密钥以明文保存在本机 `settings.json` 中，请勿把该文件或安装目录分享给他人。
 
 配置持久化到数据目录下的 `settings.json`，示例：
 
@@ -288,9 +306,16 @@ iscc installer/rapidocr.iss
   "ScreenshotTranslateHotkey": { "Ctrl": true, "Shift": true, "Alt": false, "Win": false, "KeyName": "F" },
   "SelectionTranslateHotkey": { "Ctrl": true, "Shift": true, "Alt": false, "Win": false, "KeyName": "D" },
   "AiExplainHotkey": { "Ctrl": true, "Shift": true, "Alt": false, "Win": false, "KeyName": "E" },
+  "Theme": "system",
+  "TranslationProvider": "platform",
   "PlatformBaseUrl": "http://192.168.1.10:8100",
   "PlatformApiKey": "your-api-key",
   "TranslationModel": "hymt2-translate",
+  "BaiduAppId": "",
+  "BaiduSecretKey": "",
+  "TencentSecretId": "",
+  "TencentSecretKey": "",
+  "TencentRegion": "ap-guangzhou",
   "TranslationSourceLang": "自动识别",
   "TranslationTargetLang": "中文",
   "TranslationDisplayMode": "bilingual",
@@ -326,12 +351,13 @@ iscc installer/rapidocr.iss
 - 图片中无文字，或文字过小/模糊/对比度低。程序已内置「原图 + 灰度对比增强图」重试机制，仍失败时建议放大截图区域或提高源清晰度。
 
 **Q5. 翻译失败怎么办？**
-- 先在「翻译」页确认接口地址、API Key、模型名是否正确。
-- 目标语言必须使用全称（如「中文」「英语」），不能使用 `zh` / `en`。
-- 平台返回 401/403 多为 Key 无效；402 为积分不足；404 为模型不存在；429 为限流。
+- 先在「翻译服务」页确认所选平台与对应凭据：模联填接口地址/API Key，百度填 AppID/密钥，腾讯云填 SecretId/SecretKey。
+- 目标语言必须使用全称（如「中文」「英语」），程序会自动转换为各平台代码，无需填写 `zh` / `en`。
+- 模联平台返回 401/403 多为 Key 无效；402 为积分不足；404 为模型不存在；429 为限流。
+- 百度返回 54001 为签名错误（AppID 与密钥不匹配），54004 为余额不足；腾讯云返回 AuthFailure 通常为密钥错误。
 
 **Q6. AI 解释失败怎么办？**
-- 选择「模联平台」时，确认「翻译」页的平台地址与 Key 已填写。
+- 选择「模联平台」时，确认「翻译服务」页的平台地址与 Key 已填写。
 - 自定义提供方需确认地址、Key、模型名与协议类型匹配（OpenAI 兼容或 Anthropic 兼容）。
 - 模型必须支持图片输入，否则会返回参数错误。
 - 上下文上限过小时，较早的追问会被自动裁剪，属正常现象。
@@ -353,8 +379,13 @@ iscc installer/rapidocr.iss
 - 浮窗可按住标题栏拖动；不会因为点击其他窗口自动关闭，需按 Esc 或点击 ×。
 
 **Q8. AI 聊天记录会保存吗？**
-- 不会。对话只存在于当前窗口的内存中，关闭窗口即清空；程序也不会把聊天内容写入磁盘。
+- 不会。对话只存在于当前窗口的内存中，关闭窗口即清空；程序也不会把聊天内容或截图写入磁盘。
 - AI 回答会按 Markdown 渲染（标题、列表、代码块等）；如出现个别未渲染的复杂语法，属轻量渲染器的支持范围限制。
+
+**Q8-1. 截图和临时文件会占用磁盘吗？**
+- 截图识别、截图翻译、划词翻译结束后会立即删除本次原图及缩放/增强临时图，不依赖清理开关。
+- 勾选「清理截图缓存 / 清理识别输出」后，启动与退出时还会额外清扫历史缓存与最近识别输出。
+- AI 解释的截图只保存在内存，关闭 AI 窗口即释放。
 
 **Q9. 粘贴到 Word/邮件排版错乱？**
 - 截图识别会写入 HTML Format 与纯文本两种格式。若目标应用对 HTML 支持不佳，可粘贴为纯文本。

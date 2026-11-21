@@ -1,5 +1,5 @@
 #define MyAppName "RapidOCR"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.4.1"
 #define MyAppPublisher "bobo"
 #define MyAppExeName "RapidOCR.Win.exe"
 #define PublishDir "..\\src\\RapidOCR.Win\\bin\\Release\\net8.0-windows\\win-x64\\publish"

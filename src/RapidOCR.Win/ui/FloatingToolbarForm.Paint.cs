@@ -78,23 +78,24 @@ namespace RapidOCR.Win.UI
             DrawMainSphere(e.Graphics);
         }
 
-        /// <summary>主图标绘制为带高光的蓝色渐变球，中央为白色 R。</summary>
+        /// <summary>主图标绘制为强调色渐变球，中央为高对比度 R。</summary>
         private void DrawMainSphere(Graphics graphics)
         {
+            var palette = ThemeManager.Palette;
             using var path = new GraphicsPath();
             path.AddEllipse(_mainCircle);
 
             using var brush = new PathGradientBrush(path)
             {
-                CenterColor = Color.FromArgb(105, 150, 255),
-                SurroundColors = new[] { Color.FromArgb(20, 26, 44) },
+                CenterColor = ControlPaint.Light(palette.Accent, 0.28F),
+                SurroundColors = new[] { ControlPaint.Dark(palette.Accent, 0.28F) },
                 CenterPoint = new PointF(
                     _mainCircle.Left + _mainCircle.Width * 0.38F,
                     _mainCircle.Top + _mainCircle.Height * 0.32F)
             };
             graphics.FillPath(brush, path);
 
-            using var rimPen = new Pen(Color.FromArgb(135, 175, 255), Math.Max(1F, 1.2F * _scale));
+            using var rimPen = new Pen(palette.AccentHover, Math.Max(1F, 1.2F * _scale));
             graphics.DrawEllipse(rimPen, _mainCircle);
 
             var highlight = new RectangleF(
@@ -111,23 +112,22 @@ namespace RapidOCR.Win.UI
                 "R",
                 font,
                 _mainCircle,
-                Color.White,
+                palette.AccentText,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
-        /// <summary>菜单按钮绘制为深色玻璃质感圆片，悬停时提高亮度并加强边框。</summary>
+        /// <summary>菜单按钮绘制为圆角玻璃质感圆片，悬停时使用强调色描边。</summary>
         private void DrawMenuCircle(Graphics graphics, int index)
         {
+            var palette = ThemeManager.Palette;
             var circle = _menuCircles[index];
             var hovered = _hoverIndex == index;
 
-            var topColor = hovered ? Color.FromArgb(82, 118, 190) : Color.FromArgb(46, 54, 72);
-            using var brush = new LinearGradientBrush(circle, topColor, Color.FromArgb(22, 26, 36), 90F);
+            var topColor = hovered ? palette.AccentSoft : palette.Card;
+            using var brush = new LinearGradientBrush(circle, topColor, palette.SurfaceAlt, 90F);
             graphics.FillEllipse(brush, circle);
 
-            using var pen = new Pen(
-                hovered ? Color.FromArgb(165, 205, 255) : Color.FromArgb(82, 98, 126),
-                Math.Max(1F, 1.1F * _scale));
+            using var pen = new Pen(hovered ? palette.Accent : palette.Border, Math.Max(1F, 1.1F * _scale));
             graphics.DrawEllipse(pen, circle);
 
             var glyph = _actions[index].Glyph;
@@ -140,7 +140,7 @@ namespace RapidOCR.Win.UI
                 glyph,
                 font,
                 circle,
-                Color.White,
+                hovered ? palette.Accent : palette.TextPrimary,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 

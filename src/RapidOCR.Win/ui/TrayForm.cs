@@ -43,6 +43,7 @@ namespace RapidOCR.Win.UI
             WindowState = FormWindowState.Minimized;
             Opacity = 0;
             FormBorderStyle = FormBorderStyle.FixedToolWindow;
+            Icon = AppIcon.Small;
             Load += OnLoaded;
             FormClosing += OnFormClosing;
 
@@ -52,6 +53,7 @@ namespace RapidOCR.Win.UI
             Directory.CreateDirectory(Path.Combine(_appRoot, "captures"));
 
             _config = Config.Load(Path.Combine(_appRoot, "settings.json"));
+            ThemeManager.Initialize(_config.Theme);
             if (_config.CleanImagesOnStart || _config.CleanLogsOnStart) CleanCache();
 
             _ocrService = new OcrService(_appRoot);
@@ -72,27 +74,13 @@ namespace RapidOCR.Win.UI
 
             _selectionMenuItem.Click += (_, __) => _ = TranslateLastSelectionAsync();
             _toolbarMenuItem.Click += (_, __) => SetToolbarVisible(!_config.ToolbarVisible);
+            ThemeManager.ApplyMenu(_menu);
+            ThemeManager.ThemeChanged += (_, __) => ThemeManager.ApplyMenu(_menu);
         }
 
         private void OnLoaded(object? sender, EventArgs e)
         {
-            try
-            {
-                var iconCandidates = new[]
-                {
-                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "OCRlogo.ico"),
-                    Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "src", "OCRlogo.ico"))
-                };
-                var iconPath = iconCandidates.FirstOrDefault(File.Exists);
-                if (iconPath != null) _notify.Icon = new Icon(iconPath);
-                else
-                {
-                    var associatedIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                    _notify.Icon = associatedIcon ?? SystemIcons.Application;
-                }
-            }
-            catch { _notify.Icon = SystemIcons.Application; }
-
+            _notify.Icon = AppIcon.Load(32);
             _notify.Visible = true;
             _notify.ContextMenuStrip = _menu;
 
@@ -211,6 +199,7 @@ namespace RapidOCR.Win.UI
             {
                 _config = form.Result;
                 _config.Save(Path.Combine(_appRoot, "settings.json"));
+                ThemeManager.SetMode(_config.Theme);
                 ApplyAutoStart(_config.AutoStart);
                 if (_config.CleanImagesOnStart) CleanCache();
                 ApplyToolbarVisibility();
