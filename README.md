@@ -10,7 +10,7 @@
 
 # RapidOCR 轻量桌面 OCR 与翻译助手
 
-> 版本号：V1.6.1 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
+> 版本号：V1.6.2 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
 
 ---
 
@@ -173,7 +173,7 @@ ChatSession 组装首轮图片 + 历史问答，并按配置 token 上限裁剪
 ### 数据目录与引擎定位
 
 - **数据目录（`PickDataRoot`）**：优先使用程序运行目录下 `data/`（可写时）；不可写时回退到 `%LocalAppData%\RapidOCR\data`。包含 `logs/`（错误日志、剪贴板调试输出）、`captures/`（截图缓存）、`settings.json`。
-- **引擎定位（`FindEngine`）**：向上逐级查找 `scripts/tools/rapidocr/win7_x64_RapidOCR-json/RapidOCR-json.exe`（需同目录存在 `models/`），其次回退到 `scripts/tools/RapidOCR_json.exe` 或运行目录同名 exe。找不到时提示「缺少 RapidOCR 引擎」。
+- **引擎定位（`FindEngine`）**：向上逐级查找 `scripts/tools/rapidocr/win7_x64_RapidOCR-json/RapidOCR-json.exe`（需同目录存在 `models/`），其次回退到 `%LocalAppData%\OCRApp\rapidocr\RapidOCR-json.exe` 或运行目录同名 exe。找不到时提示「缺少 RapidOCR 引擎」。
 
 ---
 
@@ -190,10 +190,9 @@ OCRAPP/
 │   └── rapidocr.iss               # Inno Setup 打包脚本
 ├── scripts/
 │   └── tools/
-│       ├── RapidOCR_json.exe       # 引擎精简 exe（备用定位路径）
 │       └── rapidocr/
 │           └── win7_x64_RapidOCR-json/
-│               ├── RapidOCR-json.exe   # OCR 引擎主程序
+│               ├── RapidOCR-json.exe   # OCR 引擎主程序（唯一引擎入口）
 │               └── models/             # PP-OCRv3/v4 ONNX 模型与字典
 ├── asr-sdk-python/                # 模联平台 Python SDK（接口协议参考）
 │   ├── asr_sdk/
@@ -358,7 +357,7 @@ iscc installer/rapidocr.iss
 - 组合键被系统或其他程序占用。打开「设置」更换组合键，保存时程序会自动检测四个快捷键的重复与冲突。
 - 常见占用：微信截图（默认 `Alt+A`）、系统截图（`Win+Shift+S`）等，请避开。
 
-**Q2. 提示「缺少 RapidOCR 引擎（RapidOCR_json.exe）」？**
+**Q2. 提示「缺少 RapidOCR 引擎（RapidOCR-json.exe）」？**
 - 确认 `scripts/tools/rapidocr/win7_x64_RapidOCR-json/` 目录存在，且同目录下有 `RapidOCR-json.exe` 与 `models/` 文件夹。
 - 源码运行时，程序会从运行目录向上逐级查找 `scripts/tools/...`，请勿单独移动主程序而遗留引擎包。
 

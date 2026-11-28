@@ -41,7 +41,7 @@ namespace RapidOCR.Win.Core
         {
             var enginePath = FindEngine();
             if (enginePath == null)
-                throw new InvalidOperationException("缺少 RapidOCR 引擎（RapidOCR_json.exe）");
+                throw new InvalidOperationException("缺少 RapidOCR 引擎（RapidOCR-json.exe）");
 
             var workingDirectory = Path.GetDirectoryName(enginePath)!;
             EnsureModelAliases(workingDirectory);
@@ -66,7 +66,7 @@ namespace RapidOCR.Win.Core
             return new OcrOutcome(items, lines, string.Join(Environment.NewLine, lines), BuildHtml(lines));
         }
 
-        /// <summary>查找带 models 目录的完整引擎包，找不到时回退到精简 exe。</summary>
+        /// <summary>查找带 models 目录的完整引擎包，找不到时回退到同目录的精简 exe。</summary>
         public string? FindEngine()
         {
             var baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
@@ -78,14 +78,14 @@ namespace RapidOCR.Win.Core
             {
                 preferred.Add(Path.Combine(directory.FullName, "scripts", "tools", "rapidocr", "win7_x64_RapidOCR-json", "RapidOCR-json.exe"));
                 preferred.Add(Path.Combine(directory.FullName, "scripts", "tools", "rapid_extracted", "win7_x64_RapidOCR-json", "RapidOCR-json.exe"));
-                fallback.Add(Path.Combine(directory.FullName, "scripts", "tools", "RapidOCR_json.exe"));
                 directory = directory.Parent;
             }
 
+            // 回退路径：仅保留用户自行放置引擎的常见位置，仓库内不再维护冗余的精简 exe 副本
             preferred.Add(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "OCRApp", "rapidocr", "RapidOCR_json.exe"));
-            fallback.Add(Path.Combine(baseDirectory, "RapidOCR_json.exe"));
+                "OCRApp", "rapidocr", "RapidOCR-json.exe"));
+            fallback.Add(Path.Combine(baseDirectory, "RapidOCR-json.exe"));
 
             foreach (var path in preferred)
             {

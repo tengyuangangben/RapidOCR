@@ -2,6 +2,15 @@
 
 本文件记录 RapidOCR 的版本变更，版本号遵循语义化版本（主版本.次版本.修订号），最新版本置顶。
 
+## [1.6.2] - 2026-11-28
+
+### 优化
+
+- 仓库瘦身：剥离 Git 历史中的 `dist/` 安装包（154MB）与冗余的 `scripts/tools/RapidOCR_json.exe` 副本（16MB），仓库体积由 219.5MB 降至约 49MB。
+- 引擎定位（`FindEngine`）改为只维护完整引擎包 `scripts/tools/rapidocr/win7_x64_RapidOCR-json/RapidOCR-json.exe` 这一个入口，移除指向冗余副本的回退路径。
+- Inno Setup 打包脚本不再拷贝冗余 exe，安装包体积同步减少。
+- 引擎缺失提示文案与 README 说明同步更新为 `RapidOCR-json.exe`。
+
 ## [1.6.1] - 2026-11-28
 
 ### 新增

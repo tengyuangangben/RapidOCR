@@ -26,7 +26,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "{#PublishDir}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "..\\scripts\\tools\\rapidocr\\win7_x64_RapidOCR-json\\*"; DestDir: "{app}\\scripts\\tools\\rapidocr\\win7_x64_RapidOCR-json"; Flags: ignoreversion recursesubdirs
-Source: "..\\scripts\\tools\\RapidOCR_json.exe"; DestDir: "{app}\\scripts\\tools"; Flags: ignoreversion
+; 冗余的精简 exe 副本已移除：完整引擎包内的 RapidOCR-json.exe 即为唯一引擎入口
 
 [Icons]
 Name: "{group}\\{#MyAppName}"; Filename: "{app}\\{#MyAppExeName}"; WorkingDir: "{app}"
