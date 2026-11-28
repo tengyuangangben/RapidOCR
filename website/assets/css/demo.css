@@ -9,8 +9,16 @@
 /*
  * 演示画布：固定 960×540 的「录制画面」，再按舞台宽度等比缩放，
  * 保证桌面与移动端的排版完全一致，不会出现文字错位与溢出。
+ *
+ * 注意：画布内是 RapidOCR 软件的真实界面复刻，因此沿用软件自身的
+ * 松石绿主题色（--accent / --accent-bright），与官网的信号色相互独立。
  */
 .demo-screen {
+  --accent: #0f766e;
+  --accent-deep: #0a544f;
+  --accent-bright: #3dd6c4;
+  --accent-wash: rgba(15, 118, 110, 0.09);
+
   position: absolute;
   left: 0;
   top: 0;
@@ -19,17 +27,18 @@
   overflow: hidden;
   transform-origin: left top;
   background:
-    radial-gradient(900px 480px at 82% 12%, rgba(15, 118, 110, 0.16), transparent 60%),
-    linear-gradient(160deg, #12151c 0%, #0a0c11 100%);
+    radial-gradient(900px 480px at 82% 12%, rgba(46, 230, 200, 0.16), transparent 60%),
+    radial-gradient(700px 420px at 8% 88%, rgba(139, 123, 255, 0.14), transparent 62%),
+    linear-gradient(160deg, #0d1220 0%, #05070d 100%);
 }
 
 .demo-screen__desk {
   position: absolute;
   inset: 0;
-  opacity: 0.5;
+  opacity: 0.55;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    linear-gradient(rgba(139, 160, 220, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 160, 220, 0.06) 1px, transparent 1px);
   background-size: 44px 44px;
 }
 

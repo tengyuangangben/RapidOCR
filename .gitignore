@@ -20,6 +20,9 @@ data/
 DEBUG/
 backup/
 
+# IDE / 插件临时产物
+.trae-html-share-packages/
+
 # 安装包等打包产物（不纳入 Git，发布时上传 GitHub Release）
 dist/
 

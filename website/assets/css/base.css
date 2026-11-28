@@ -1,34 +1,69 @@
 /* 文件名: base.css
    作 者: AI自动生成
    创建时间: 2026-11-28
-   功能描述: 宣发网站基础样式层——设计令牌、排版系统、页头导航、按钮与通用区块骨架
+   功能描述: 宣发网站基础样式层——设计令牌、排版系统、页头导航、按钮与通用区块骨架。
+             视觉方向「深空观测台」：近黑底色 + 霓虹信号色 + 玻璃面板 + 遥测式技术标注
    作用域: RapidOCR 官网（website 目录）
    依赖关系: 无（原生 CSS，无外部框架） */
 
-:root {
-  /* 纸感底色与墨色文字：整站以「印刷说明书」为视觉母题 */
-  --paper: #f3f2ed;
-  --paper-raised: #fbfaf7;
-  --paper-sunken: #eae8e1;
-  --ink: #16181c;
-  --ink-soft: #4c5158;
-  --ink-faint: #868b93;
-  --rule: rgba(22, 24, 28, 0.14);
-  --rule-strong: rgba(22, 24, 28, 0.32);
+/* ---------- 本地字体 ---------- */
 
-  /* 松石绿强调色，与软件内主题保持一致 */
-  --accent: #0f766e;
-  --accent-deep: #0a544f;
-  --accent-bright: #3dd6c4;
-  --accent-wash: rgba(15, 118, 110, 0.09);
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/chakra-petch-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/chakra-petch-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("../fonts/jetbrains-mono-var.woff2") format("woff2");
+}
+
+:root {
+  /* 深空底色：近黑蓝而非纯黑，避免死黑；同时保留极低饱和的冷调 */
+  --void: #05070d;
+  --void-soft: #0a0e18;
+  --void-lift: #0e1422;
+  --panel: rgba(148, 178, 255, 0.045);
+  --panel-strong: rgba(148, 178, 255, 0.075);
+
+  /* 文本层：冷白到蓝灰的三级明度 */
+  --text: #e8edf7;
+  --text-soft: #a3b0c9;
+  --text-faint: #6b7997;
+
+  /* 霓虹信号色：青为主、紫为辅，呼应软件内的松石绿主题 */
+  --signal: #2ee6c8;
+  --signal-deep: #12b39c;
+  --signal-glow: rgba(46, 230, 200, 0.5);
+  --violet: #8b7bff;
+  --violet-glow: rgba(139, 123, 255, 0.42);
+
+  /* 描边与分隔：蓝紫色调，弱化纯灰的廉价感 */
+  --line: rgba(139, 160, 220, 0.16);
+  --line-strong: rgba(139, 160, 220, 0.34);
+  --line-signal: rgba(46, 230, 200, 0.42);
 
   --shell: 1240px;
   --gutter: clamp(20px, 4vw, 56px);
   --section-gap: clamp(72px, 9vw, 132px);
 
-  --mono: "JetBrains Mono", "Cascadia Code", "Sarasa Mono SC", Consolas, monospace;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --display: "Chakra Petch", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --sans: "HarmonyOS Sans SC", "PingFang SC", "Source Han Sans SC", "Microsoft YaHei UI", sans-serif;
-  --serif: "Source Han Serif SC", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
 }
 
 *,
@@ -44,8 +79,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--void);
+  color: var(--text);
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.75;
@@ -53,7 +88,10 @@ body {
   overflow-x: hidden;
 }
 
-/* 纸纹：极细网点 + 顶部渐晕，避免大面积纯色显得廉价 */
+/*
+ * 氛围层：深空底色上叠加三层光晕（青、紫、冷蓝）与极细网格，
+ * 再用一层星点噪声压住渐变的塑料感，营造「遥测屏幕」的深度。
+ */
 body::before {
   content: "";
   position: fixed;
@@ -61,9 +99,26 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(1200px 620px at 78% -8%, rgba(15, 118, 110, 0.07), transparent 62%),
-    radial-gradient(900px 500px at 8% 4%, rgba(22, 24, 28, 0.05), transparent 60%),
-    repeating-linear-gradient(0deg, rgba(22, 24, 28, 0.022) 0 1px, transparent 1px 3px);
+    radial-gradient(1100px 620px at 76% -10%, rgba(46, 230, 200, 0.13), transparent 62%),
+    radial-gradient(880px 540px at 6% 8%, rgba(139, 123, 255, 0.13), transparent 60%),
+    radial-gradient(1000px 700px at 50% 108%, rgba(56, 132, 255, 0.1), transparent 64%),
+    linear-gradient(180deg, #05070d 0%, #070b14 46%, #05070d 100%);
+}
+
+/* 网格：极细、低对比，像示波器屏幕的刻度 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(rgba(120, 160, 235, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 160, 235, 0.055) 1px, transparent 1px);
+  background-size: 68px 68px;
+  mask-image: radial-gradient(ellipse 120% 80% at 50% 0%, #000 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 120% 80% at 50% 0%, #000 20%, transparent 78%);
 }
 
 body > * {
@@ -72,8 +127,8 @@ body > * {
 }
 
 ::selection {
-  background: var(--accent);
-  color: #fff;
+  background: var(--signal);
+  color: #04120f;
 }
 
 a {
@@ -87,7 +142,7 @@ h3,
 h4 {
   margin: 0;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   line-height: 1.22;
 }
 
@@ -115,7 +170,7 @@ img {
 }
 
 .section + .section {
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--line);
 }
 
 .section-head {
@@ -125,39 +180,61 @@ img {
   margin-bottom: clamp(34px, 5vw, 62px);
 }
 
+/* 区块编号：等宽小标签 + 呼吸光点 + 延伸刻度线 */
 .section-index {
   font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.22em;
-  color: var(--accent);
+  font-size: 11.5px;
+  letter-spacing: 0.24em;
+  color: var(--signal);
   text-transform: uppercase;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
+.section-index::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 3px rgba(46, 230, 200, 0.16), 0 0 12px var(--signal-glow);
+  animation: signal-pulse 2.6s ease-in-out infinite;
+}
+
 .section-index::after {
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, var(--rule-strong), transparent);
+  background: linear-gradient(90deg, var(--line-strong), transparent);
+}
+
+@keyframes signal-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(46, 230, 200, 0.05), 0 0 18px var(--signal-glow);
+  }
 }
 
 .section-title {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: clamp(28px, 4.2vw, 46px);
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
 }
 
+/* 标题中的强调词：霓虹渐变 + 柔光 */
 .section-title em {
   font-style: normal;
-  color: var(--accent);
+  background: linear-gradient(100deg, var(--signal) 0%, #6ff0ff 42%, var(--violet) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .section-lead {
   max-width: 62ch;
-  color: var(--ink-soft);
+  color: var(--text-soft);
   font-size: clamp(15px, 1.6vw, 17px);
 }
 
@@ -167,9 +244,20 @@ img {
   position: sticky;
   top: 0;
   z-index: 40;
-  backdrop-filter: saturate(160%) blur(14px);
-  background: rgba(243, 242, 237, 0.82);
-  border-bottom: 1px solid var(--rule);
+  backdrop-filter: saturate(150%) blur(18px);
+  background: rgba(5, 7, 13, 0.72);
+  border-bottom: 1px solid var(--line);
+}
+
+/* 页头底部一道极细的信号光带 */
+.site-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(46, 230, 200, 0.5), rgba(139, 123, 255, 0.4), transparent);
 }
 
 .site-header__inner {
@@ -191,7 +279,7 @@ img {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  box-shadow: 0 2px 10px rgba(15, 118, 110, 0.28);
+  box-shadow: 0 0 0 1px rgba(46, 230, 200, 0.36), 0 0 20px rgba(46, 230, 200, 0.28);
 }
 
 .brand span {
@@ -204,7 +292,7 @@ img {
   font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.2em;
-  color: var(--ink-faint);
+  color: var(--text-faint);
   text-transform: uppercase;
 }
 
@@ -217,23 +305,33 @@ img {
 
 .site-nav a {
   font-size: 13.5px;
-  color: var(--ink-soft);
+  color: var(--text-soft);
   padding: 7px 12px;
   border-radius: 8px;
   transition: background 0.2s ease, color 0.2s ease;
 }
 
 .site-nav a:hover {
-  background: var(--paper-sunken);
-  color: var(--ink);
+  background: var(--panel-strong);
+  color: var(--text);
+}
+
+/* 当前区块：底部信号指示条 */
+.site-nav a.is-active {
+  color: var(--signal);
+  background: rgba(46, 230, 200, 0.07);
+}
+
+.site-nav a.is-active b {
+  color: var(--signal);
 }
 
 .site-nav b {
   font-family: var(--mono);
   font-size: 11px;
-  color: var(--accent);
+  color: var(--text-faint);
   margin-right: 5px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .header-cta {
@@ -243,6 +341,7 @@ img {
 /* ---------- 按钮 ---------- */
 
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -253,29 +352,37 @@ img {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease,
+    border-color 0.18s ease;
 }
 
+/* 主按钮：深色底 + 信号色描边 + 内发光，悬停时浮起并增强辉光 */
 .btn--primary {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 8px 22px rgba(15, 118, 110, 0.24);
+  background: linear-gradient(135deg, rgba(46, 230, 200, 0.16), rgba(139, 123, 255, 0.14));
+  border-color: rgba(46, 230, 200, 0.5);
+  color: #d9fff7;
+  box-shadow: 0 0 0 1px rgba(46, 230, 200, 0.1), 0 10px 30px rgba(46, 230, 200, 0.16);
 }
 
 .btn--primary:hover {
-  background: var(--accent-deep);
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(15, 118, 110, 0.3);
+  border-color: var(--signal);
+  background: linear-gradient(135deg, rgba(46, 230, 200, 0.26), rgba(139, 123, 255, 0.2));
+  box-shadow: 0 0 0 1px rgba(46, 230, 200, 0.28), 0 16px 40px rgba(46, 230, 200, 0.28);
 }
 
+/* 幽灵按钮：仅描边，悬停时点亮 */
 .btn--ghost {
-  border-color: var(--rule-strong);
-  color: var(--ink);
-  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: rgba(148, 178, 255, 0.03);
 }
 
 .btn--ghost:hover {
-  background: var(--paper-sunken);
+  background: var(--panel-strong);
+  border-color: rgba(46, 230, 200, 0.45);
+  color: #d9fff7;
 }
 
 .btn--mono {
@@ -295,29 +402,32 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  align-self: flex-start;
+  width: fit-content;
   padding: 5px 11px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--mono);
   font-size: 11.5px;
   letter-spacing: 0.06em;
-  color: var(--ink-soft);
-  background: rgba(255, 255, 255, 0.4);
+  color: var(--text-soft);
+  background: var(--panel);
 }
 
 .chip--accent {
-  border-color: rgba(15, 118, 110, 0.4);
-  color: var(--accent);
-  background: var(--accent-wash);
+  border-color: var(--line-signal);
+  color: var(--signal);
+  background: rgba(46, 230, 200, 0.08);
+  box-shadow: 0 0 18px rgba(46, 230, 200, 0.1);
 }
 
 /* ---------- 滚动进场 ---------- */
 
 [data-reveal] {
   opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 0.7s cubic-bezier(0.22, 0.61, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateY(24px);
+  transition: opacity 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 [data-reveal].is-visible {
@@ -334,5 +444,9 @@ img {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+
+  .section-index::before {
+    animation: none;
   }
 }

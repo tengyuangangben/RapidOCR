@@ -10,7 +10,7 @@
 
 # RapidOCR 轻量桌面 OCR 与翻译助手
 
-> 版本号：V1.5.0 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
+> 版本号：V1.6.0 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
 
 ---
 

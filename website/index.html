@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RapidOCR · 屏幕上的文字，随手就能读懂</title>
   <meta name="description" content="RapidOCR 是一款离线优先的 Windows 桌面 OCR 与翻译助手：截图识别、截图翻译、划词翻译与 AI 解释，常驻托盘，按下快捷键即可使用。">
+  <meta name="theme-color" content="#05070d">
   <link rel="icon" href="assets/img/favicon.png" type="image/png">
-  <link rel="stylesheet" href="assets/css/base.css?v=1.5.3">
-  <link rel="stylesheet" href="assets/css/sections.css?v=1.5.3">
-  <link rel="stylesheet" href="assets/css/demo.css?v=1.5.3">
+  <link rel="preload" href="assets/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/jetbrains-mono-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/base.css?v=1.6.0">
+  <link rel="stylesheet" href="assets/css/sections.css?v=1.6.0">
+  <link rel="stylesheet" href="assets/css/demo.css?v=1.6.0">
 </head>
 <body>
 
@@ -60,6 +63,7 @@
         <div class="hero-card__bar">
           <i></i><i></i><i></i>
           <span>rapidocr · runtime</span>
+          <em class="hero-card__live">running</em>
         </div>
         <div class="hero-card__body">
           <div class="hero-card__row"><span>OCR ENGINE</span><span><b>PP-OCRv4 / v3</b></span></div>
@@ -72,6 +76,29 @@
           <div class="hero-card__row"><span>THEME</span><span>FOLLOW SYSTEM</span></div>
         </div>
       </aside>
+    </div>
+
+    <!-- 数据通路示意：本地处理闭环，联网仅在用户主动发起时发生 -->
+    <div class="flow" data-reveal>
+      <div class="flow__node">
+        <span class="flow__k">01 · CAPTURE</span>
+        <span class="flow__v">屏幕区域</span>
+      </div>
+      <span class="flow__link"><i></i>本机</span>
+      <div class="flow__node">
+        <span class="flow__k">02 · RECOGNIZE</span>
+        <span class="flow__v">PP-OCR ONNX</span>
+      </div>
+      <span class="flow__link"><i></i>按需</span>
+      <div class="flow__node is-optional">
+        <span class="flow__k">03 · TRANSLATE / AI</span>
+        <span class="flow__v">你选择的服务</span>
+      </div>
+      <span class="flow__link"><i></i>回写</span>
+      <div class="flow__node">
+        <span class="flow__k">04 · OUTPUT</span>
+        <span class="flow__v">剪贴板 / 浮窗</span>
+      </div>
     </div>
   </section>
 
@@ -280,7 +307,7 @@
         </p>
       </div>
 
-      <div class="cap-grid">
+      <div class="cap-grid cap-grid--steps">
         <article class="cap" data-reveal>
           <div class="cap__no">STEP 01</div>
           <h3>框选与取图</h3>
@@ -469,7 +496,7 @@ dotnet build src/RapidOCR.Win/RapidOCR.Win.csproj -c Release
 <span class="k">RapidOCR-v1.5.0-win-x64-Setup.exe</span>
         </div>
         <div>
-          <p style="color: var(--ink-soft); font-size: 15px; margin-bottom: 22px;">
+          <p style="color: var(--text-soft); font-size: 15px; margin-bottom: 22px;">
             项目基于 .NET 8 与 Windows Forms，OCR 引擎随包分发，无需额外运行时；
             主题、翻译平台与 AI 服务都是可插拔模块，方便你按自己的场景改造。
           </p>
