@@ -10,7 +10,7 @@
 
 # RapidOCR 轻量桌面 OCR 与翻译助手
 
-> 版本号：V1.6.0 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
+> 版本号：V1.6.1 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
 
 ---
 
@@ -198,11 +198,6 @@ OCRAPP/
 ├── asr-sdk-python/                # 模联平台 Python SDK（接口协议参考）
 │   ├── asr_sdk/
 │   └── examples/
-├── website/                       # 产品宣发官网（纯静态，无框架与构建工具）
-│   ├── index.html                 # 单页站点（功能/演示/原理/隐私/规格/下载/问答/开源）
-│   ├── serve.js                   # 本地预览服务器：node website/serve.js 4321
-│   ├── README.md                  # 官网维护说明
-│   └── assets/                    # 样式、脚本与图片资源
 └── src/
     ├── OCRlogo.ico                # 程序图标
     └── RapidOCR.Win/              # 主程序（.NET 8 WinForms）
@@ -214,11 +209,17 @@ OCRAPP/
 
 > 说明：`src/RapidOCR.Win/bin`、`obj` 为编译产物目录，已被 `.gitignore` 屏蔽，可安全删除后重新构建。
 
+> 说明：产品宣发官网已拆分为独立仓库 —— [tengyuangangben/rapidocr-website](https://github.com/tengyuangangben/rapidocr-website)。
+> 本仓库不再跟踪 `website/` 目录内容。
+
 ---
 
 ## 四、启动和使用
 
 ### 方式零：本地预览宣发官网
+
+官网为独立仓库，位于 [tengyuangangben/rapidocr-website](https://github.com/tengyuangangben/rapidocr-website)。
+若本地已克隆到 `website/` 目录（嵌套仓库），可直接启动预览：
 
 ```bash
 node website/serve.js 4321
@@ -421,8 +422,8 @@ iscc installer/rapidocr.iss
 
 - [CHANGELOG.md](CHANGELOG.md) —— 版本变更记录。
 - [docs/release-v1.5.0.md](docs/release-v1.5.0.md) —— v1.5.0 GitHub Release 发布说明与安装包校验信息。
-- [website/README.md](website/README.md) —— 产品宣发官网说明：目录结构、本地预览与演示录屏维护要点。
-- [轻量桌面 OCR 程序方案与实现计划](.trae/documents/轻量桌面%20OCR%20程序方案与实现计划.md) —— 早期 OCR 方案对比与技术选型。
+- [docs/ocr-engine-selection.md](docs/ocr-engine-selection.md) —— OCR 引擎选型对比与技术路线存档。
+- [产品宣发官网（独立仓库）](https://github.com/tengyuangangben/rapidocr-website) —— 官网说明、部署与演示录屏维护要点。
 
 ---
 

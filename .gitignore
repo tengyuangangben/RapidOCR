@@ -21,7 +21,12 @@ DEBUG/
 backup/
 
 # IDE / 插件临时产物
+.trae/
 .trae-html-share-packages/
+
+# 官网为独立仓库（https://github.com/tengyuangangben/rapidocr-website），
+# 本仓库不再跟踪该目录内容，避免与嵌套仓库冲突
+website/
 
 # 安装包等打包产物（不纳入 Git，发布时上传 GitHub Release）
 dist/

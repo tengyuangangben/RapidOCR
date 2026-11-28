@@ -2,6 +2,21 @@
 
 本文件记录 RapidOCR 的版本变更，版本号遵循语义化版本（主版本.次版本.修订号），最新版本置顶。
 
+## [1.6.1] - 2026-11-28
+
+### 新增
+
+- 产品宣发官网拆分为独立仓库 [tengyuangangben/rapidocr-website](https://github.com/tengyuangangben/rapidocr-website)，官网内容不再随桌面客户端主仓库分发，便于独立部署到 GitHub Pages。
+
+### 优化
+
+- 早期 OCR 引擎选型文档从 IDE 私有目录 `.trae/documents/` 迁入 `docs/ocr-engine-selection.md`，并补充标准文件头注释。
+- `.gitignore` 新增 `.trae/`、`website/` 忽略规则，避免 IDE 临时目录与嵌套仓库内容混入主仓库。
+
+### 修复
+
+- 主仓库 README 的文档索引移除指向 `.trae/` 的失效链接，改为指向 `docs/` 与独立官网仓库。
+
 ## [1.6.0] - 2026-11-28
 
 ### 新增
