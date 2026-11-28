@@ -198,6 +198,11 @@ OCRAPP/
 ├── asr-sdk-python/                # 模联平台 Python SDK（接口协议参考）
 │   ├── asr_sdk/
 │   └── examples/
+├── website/                       # 产品宣发官网（纯静态，无框架与构建工具）
+│   ├── index.html                 # 单页站点（功能/演示/原理/隐私/规格/下载/问答/开源）
+│   ├── serve.js                   # 本地预览服务器：node website/serve.js 4321
+│   ├── README.md                  # 官网维护说明
+│   └── assets/                    # 样式、脚本与图片资源
 └── src/
     ├── OCRlogo.ico                # 程序图标
     └── RapidOCR.Win/              # 主程序（.NET 8 WinForms）
@@ -212,6 +217,14 @@ OCRAPP/
 ---
 
 ## 四、启动和使用
+
+### 方式零：本地预览宣发官网
+
+```bash
+node website/serve.js 4321
+```
+
+浏览器打开 <http://localhost:4321> 查看产品宣发站点（含 46 秒可交互操作演示）。
 
 ### 方式一：安装包运行（终端用户）
 
@@ -408,6 +421,7 @@ iscc installer/rapidocr.iss
 
 - [CHANGELOG.md](CHANGELOG.md) —— 版本变更记录。
 - [docs/release-v1.5.0.md](docs/release-v1.5.0.md) —— v1.5.0 GitHub Release 发布说明与安装包校验信息。
+- [website/README.md](website/README.md) —— 产品宣发官网说明：目录结构、本地预览与演示录屏维护要点。
 - [轻量桌面 OCR 程序方案与实现计划](.trae/documents/轻量桌面%20OCR%20程序方案与实现计划.md) —— 早期 OCR 方案对比与技术选型。
 
 ---
