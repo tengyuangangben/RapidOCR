@@ -1,237 +1,293 @@
 // 文件名: AiExplainForm.cs
 // 作 者: AI自动生成
-// 创建时间: 2026-11-21
-// 功能描述: AI 解释窗口，展示框选截图、接收问题并支持多轮追问；
-//           对话仅保存在内存，窗口关闭即清空
+// 创建时间: 2026-11-21（原始版本），2026-11-22 重构为气泡式流式对话
+// 功能描述: AI 解释窗口外壳。支持截图与选中文字两种上下文，采用气泡式对话、
+//           流式 Markdown 输出与明暗主题；聊天内容仅保存在内存
 // 作用域: RapidOCR.Win 界面层
-// 依赖关系: LlmService、ChatSession、Config
+// 依赖关系: LlmService、ChatSession、ChatBubbleControl、ThemeManager
 
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Text;
 using System.Windows.Forms;
 using RapidOCR.Win.Core;
 
 namespace RapidOCR.Win.UI
 {
-    internal sealed class AiExplainForm : Form, IThemeAware
+    internal sealed partial class AiExplainForm : Form, IThemeAware
     {
         private readonly Config _config;
         private readonly LlmService _llmService = new();
-        private readonly PictureBox _previewBox = new();
-        private readonly Panel _previewPanel = new();
-        private readonly RichTextBox _outputBox = new();
-        private readonly MarkdownRenderer _markdownRenderer;
+
+        private readonly Panel _headerPanel = new();
+        private readonly PictureBox _logoBox = new();
+        private readonly Label _titleLabel = new();
+        private readonly Label _subtitleLabel = new();
+        private readonly ThemedButton _clearButton = new();
+        private readonly Panel _contextHost = new();
+        private readonly ThemedCard _contextCard = new();
+        private readonly PictureBox _contextThumb = new();
+        private readonly Label _contextTypeLabel = new();
+        private readonly Label _contextPreviewLabel = new();
+        private readonly FlowLayoutPanel _transcript = new();
+        private readonly Panel _composerHost = new();
+        private readonly ThemedCard _composerCard = new();
         private readonly TextBox _questionBox = new();
-        private readonly Label _inputHint = new();
-        private readonly Panel _inputPanel = new();
-        private readonly Panel _buttonPanel = new();
-        private readonly TableLayoutPanel _layoutPanel = new();
-        private readonly ThemedButton _askButton = new();
-        private readonly ThemedButton _closeButton = new();
-        private readonly Label _statusLabel = new();
-        private CancellationTokenSource _cancellation = new();
+        private readonly ThemedButton _sendButton = new();
+        private readonly ThemedButton _stopButton = new();
+        private readonly Label _composerHint = new();
 
         private ChatSession _session;
+        private ChatImage? _contextImage;
+        private string? _contextText;
         private Bitmap? _previewImage;
-        private bool _busy;
         private bool _closed;
 
-        public AiExplainForm(Config config, Bitmap screenshot)
+        /// <summary>截图上下文。</summary>
+        public AiExplainForm(Config config, Bitmap screenshot) : this(config)
+        {
+            SetContextImage(screenshot);
+            ResetChat();
+        }
+
+        /// <summary>选中文字上下文。</summary>
+        public AiExplainForm(Config config, string selectedText) : this(config)
+        {
+            SetContextText(selectedText);
+            ResetChat();
+        }
+
+        private AiExplainForm(Config config)
         {
             _config = config;
-            _session = new ChatSession(CreateChatImage(screenshot));
+            _session = new ChatSession(null, null);
 
             Text = "AI 解释 - RapidOCR";
             Icon = AppIcon.Small;
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(780, 640);
-            MinimumSize = new Size(620, 480);
+            Size = new Size(900, 740);
+            MinimumSize = new Size(660, 560);
             TopMost = true;
-            Font = new Font("Microsoft YaHei UI", 9F);
+            Font = new Font("Microsoft YaHei UI", 9.5F);
             BackColor = ThemeManager.Palette.Window;
+            DoubleBuffered = true;
 
-            _layoutPanel.Dock = DockStyle.Fill;
-            _layoutPanel.ColumnCount = 1;
-            _layoutPanel.RowCount = 4;
-            _layoutPanel.Padding = new Padding(10);
-            _layoutPanel.BackColor = ThemeManager.Palette.Window;
-            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 176));
-            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-            _layoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            BuildHeader();
+            BuildContext();
+            BuildTranscript();
+            BuildComposer();
 
-            _previewPanel.Dock = DockStyle.Fill;
-            _previewPanel.BackColor = ThemeManager.Palette.SurfaceAlt;
-            _previewPanel.Padding = new Padding(6);
-            _previewPanel.Margin = new Padding(0, 0, 0, 8);
-            _previewBox.Dock = DockStyle.Fill;
-            _previewBox.SizeMode = PictureBoxSizeMode.Zoom;
-            _previewBox.BackColor = ThemeManager.Palette.SurfaceAlt;
-            _previewImage = new Bitmap(screenshot);
-            _previewBox.Image = _previewImage;
-            _previewPanel.Controls.Add(_previewBox);
+            // 停靠顺序：先 Fill，再 Bottom/Top；后添加的控件优先占位
+            Controls.Add(_transcript);
+            Controls.Add(_composerHost);
+            Controls.Add(_contextHost);
+            Controls.Add(_headerPanel);
 
-            _outputBox.Dock = DockStyle.Fill;
-            _outputBox.ReadOnly = true;
-            _outputBox.BackColor = ThemeManager.Palette.Card;
-            _outputBox.BorderStyle = BorderStyle.FixedSingle;
-            _outputBox.DetectUrls = true;
-            _outputBox.Font = new Font("Microsoft YaHei UI", 10F);
-            _outputBox.Margin = new Padding(0, 0, 0, 8);
-            _markdownRenderer = new MarkdownRenderer(_outputBox);
-            AppendMessage("【提示】", "截图已就绪。输入问题后点击“提问”，可直接追问。关闭窗口后本次对话自动清空。",
-                ThemeManager.Palette.TextSecondary);
-
-            _inputPanel.Dock = DockStyle.Fill;
-            _inputPanel.Margin = new Padding(0, 0, 0, 6);
-            _inputPanel.BackColor = ThemeManager.Palette.Window;
-            _inputHint.Text = "问题（Ctrl+Enter 发送，留空则默认解释截图内容）";
-            _inputHint.Dock = DockStyle.Top;
-            _inputHint.Height = 20;
-            _inputHint.Tag = "muted";
-            _inputHint.ForeColor = ThemeManager.Palette.TextSecondary;
-            _questionBox.Dock = DockStyle.Fill;
-            _questionBox.Multiline = true;
-            _questionBox.ScrollBars = ScrollBars.Vertical;
-            _questionBox.Font = new Font("Microsoft YaHei UI", 10F);
-            _questionBox.KeyDown += OnQuestionKeyDown;
-            _inputPanel.Controls.Add(_questionBox);
-            _inputPanel.Controls.Add(_inputHint);
-
-            _buttonPanel.Dock = DockStyle.Fill;
-            _buttonPanel.BackColor = ThemeManager.Palette.Window;
-            _statusLabel.AutoSize = false;
-            _statusLabel.Dock = DockStyle.Fill;
-            _statusLabel.ForeColor = ThemeManager.Palette.TextSecondary;
-            _statusLabel.Tag = "muted";
-            _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _statusLabel.Text = BuildStatusText();
-            _statusLabel.Padding = new Padding(2, 0, 0, 0);
-
-            _askButton.Text = "提问";
-            _askButton.Primary = true;
-            _askButton.Size = new Size(88, 32);
-            _askButton.Dock = DockStyle.Right;
-            _askButton.Click += (_, __) => _ = AskAsync();
-
-            _closeButton.Text = "关闭";
-            _closeButton.Size = new Size(76, 32);
-            _closeButton.Dock = DockStyle.Right;
-            _closeButton.Click += (_, __) => Close();
-
-            _buttonPanel.Controls.Add(_statusLabel);
-            _buttonPanel.Controls.Add(_askButton);
-            _buttonPanel.Controls.Add(_closeButton);
-
-            _layoutPanel.Controls.Add(_previewPanel, 0, 0);
-            _layoutPanel.Controls.Add(_outputBox, 0, 1);
-            _layoutPanel.Controls.Add(_inputPanel, 0, 2);
-            _layoutPanel.Controls.Add(_buttonPanel, 0, 3);
-            Controls.Add(_layoutPanel);
-
-            // 子控件全部就绪后再启用 DPI 缩放，保证行列尺寸与字体同步放大
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
 
             ThemeManager.Apply(this);
             ThemeManager.ThemeChanged += OnThemeChanged;
             FormClosed += OnFormClosedEvent;
-            Shown += (_, __) => _questionBox.Focus();
+            Shown += (_, __) =>
+            {
+                // AutoScale 完成后再按实际尺寸重排，避免位置被重复缩放
+                LayoutHeader();
+                LayoutContext();
+                LayoutComposer();
+                RelayoutBubbles();
+                _questionBox.Focus();
+            };
         }
 
-        private void OnThemeChanged(object? sender, EventArgs e)
+        private void BuildHeader()
         {
-            ThemeManager.Apply(this);
+            _headerPanel.Dock = DockStyle.Top;
+            _headerPanel.Height = 66;
+            _headerPanel.BackColor = ThemeManager.Palette.Window;
+            _headerPanel.Paint += (_, e) =>
+            {
+                using var pen = new Pen(ThemeManager.Palette.Border);
+                e.Graphics.DrawLine(pen, 0, _headerPanel.Height - 1, _headerPanel.Width, _headerPanel.Height - 1);
+            };
+
+            _logoBox.Location = new Point(20, 18);
+            _logoBox.Size = new Size(32, 32);
+            _logoBox.SizeMode = PictureBoxSizeMode.Zoom;
+            _logoBox.BackColor = ThemeManager.Palette.Window;
+            _logoBox.Image = AppIcon.CreateBitmap(128);
+
+            _titleLabel.Text = "AI 解释";
+            _titleLabel.AutoSize = true;
+            _titleLabel.Location = new Point(62, 10);
+            _titleLabel.Font = new Font("Microsoft YaHei UI", 15F, FontStyle.Bold);
+
+            _subtitleLabel.AutoSize = true;
+            _subtitleLabel.Location = new Point(64, 38);
+            _subtitleLabel.Font = new Font("Microsoft YaHei UI", 8.5F);
+            _subtitleLabel.Tag = "muted";
+
+            _clearButton.Text = "清空对话";
+            _clearButton.Size = new Size(92, 32);
+            _clearButton.Subtle = false;
+            _clearButton.Font = new Font("Microsoft YaHei UI", 9F);
+            _clearButton.Click += (_, __) => ResetChat();
+
+            _headerPanel.Controls.AddRange(new Control[]
+            {
+                _logoBox, _titleLabel, _subtitleLabel, _clearButton
+            });
+            _headerPanel.Resize += (_, __) => LayoutHeader();
+            LayoutHeader();
         }
 
-        public void ApplyTheme(ThemePalette palette)
+        private void LayoutHeader()
         {
-            BackColor = palette.Window;
-            _layoutPanel.BackColor = palette.Window;
-            _previewPanel.BackColor = palette.SurfaceAlt;
-            _previewBox.BackColor = palette.SurfaceAlt;
-            _outputBox.BackColor = palette.Card;
-            _outputBox.ForeColor = palette.TextPrimary;
-            _inputPanel.BackColor = palette.Window;
-            _buttonPanel.BackColor = palette.Window;
-            _inputHint.ForeColor = palette.TextSecondary;
-            _statusLabel.ForeColor = palette.TextSecondary;
-            _questionBox.BackColor = palette.Input;
-            _questionBox.ForeColor = palette.TextPrimary;
-            _askButton.Primary = true;
-            ThemeManager.ApplyScrollBarTheme(_outputBox);
-            ThemeManager.ApplyScrollBarTheme(_questionBox);
-            Invalidate(true);
+            var scale = DeviceDpi / 96F;
+            var margin = (int)Math.Round(20 * scale);
+            _clearButton.Location = new Point(
+                Math.Max(220, _headerPanel.ClientSize.Width - _clearButton.Width - margin),
+                Math.Max(0, (_headerPanel.Height - _clearButton.Height) / 2));
         }
 
-        /// <summary>热键再次按下时替换截图并开启一轮新的内存会话。</summary>
-        public void ReplaceImage(Bitmap screenshot)
+        private void BuildContext()
         {
-            if (IsDisposed) return;
+            _contextHost.Dock = DockStyle.Top;
+            _contextHost.Height = 88;
+            _contextHost.Padding = new Padding(18, 8, 18, 8);
+            _contextHost.BackColor = ThemeManager.Palette.Window;
 
-            // 取消上一张截图仍在途的请求，避免旧回答写入新会话
-            try { _cancellation.Cancel(); } catch { }
-            _cancellation = new CancellationTokenSource();
-            _busy = false;
-            _askButton.Enabled = true;
+            _contextCard.Dock = DockStyle.Fill;
+            _contextCard.BackColor = ThemeManager.Palette.Card;
 
-            var newPreview = new Bitmap(screenshot);
-            _previewBox.Image = newPreview;
-            _previewImage?.Dispose();
-            _previewImage = newPreview;
+            _contextThumb.Location = new Point(14, 10);
+            _contextThumb.Size = new Size(64, 48);
+            _contextThumb.SizeMode = PictureBoxSizeMode.Zoom;
+            _contextThumb.BackColor = ThemeManager.Palette.SurfaceAlt;
+            _contextThumb.Visible = false;
 
-            _session.Clear();
-            _session = new ChatSession(CreateChatImage(screenshot));
-            _outputBox.Clear();
-            _questionBox.Clear();
-            AppendMessage("【提示】", "截图已更新，之前的对话已清空。", ThemeManager.Palette.TextSecondary);
-            _statusLabel.Text = BuildStatusText();
-            _questionBox.Focus();
+            _contextTypeLabel.AutoSize = true;
+            _contextTypeLabel.Location = new Point(90, 12);
+            _contextTypeLabel.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold);
+
+            _contextPreviewLabel.AutoSize = false;
+            _contextPreviewLabel.Location = new Point(90, 36);
+            _contextPreviewLabel.Size = new Size(600, 24);
+            _contextPreviewLabel.Font = new Font("Microsoft YaHei UI", 8.5F);
+            _contextPreviewLabel.Tag = "muted";
+            _contextPreviewLabel.AutoEllipsis = true;
+
+            _contextCard.Controls.AddRange(new Control[]
+            {
+                _contextThumb, _contextTypeLabel, _contextPreviewLabel
+            });
+            _contextCard.Resize += (_, __) => LayoutContext();
+            _contextHost.Controls.Add(_contextCard);
+            LayoutContext();
         }
 
-        private async Task AskAsync()
+        private void LayoutContext()
         {
-            if (_busy) return;
+            var scale = DeviceDpi / 96F;
+            var width = _contextCard.ClientSize.Width;
+            var hasImage = _contextImage != null;
+            _contextThumb.Visible = hasImage;
+            if (hasImage)
+            {
+                _contextThumb.SetBounds(
+                    (int)Math.Round(14 * scale), (int)Math.Round(10 * scale),
+                    (int)Math.Round(64 * scale), (int)Math.Round(48 * scale));
+                _contextTypeLabel.Location = new Point((int)Math.Round(92 * scale), (int)Math.Round(12 * scale));
+                _contextPreviewLabel.Location = new Point((int)Math.Round(92 * scale), (int)Math.Round(36 * scale));
+                _contextPreviewLabel.Size = new Size(
+                    Math.Max((int)Math.Round(120 * scale), width - (int)Math.Round(108 * scale)),
+                    (int)Math.Round(24 * scale));
+            }
+            else
+            {
+                _contextTypeLabel.Location = new Point((int)Math.Round(16 * scale), (int)Math.Round(10 * scale));
+                _contextPreviewLabel.Location = new Point((int)Math.Round(16 * scale), (int)Math.Round(32 * scale));
+                _contextPreviewLabel.Size = new Size(
+                    Math.Max((int)Math.Round(120 * scale), width - (int)Math.Round(32 * scale)),
+                    (int)Math.Round(38 * scale));
+            }
+        }
 
-            var question = _questionBox.Text.Trim();
-            if (string.IsNullOrWhiteSpace(question)) question = "请解释这张截图中的内容。";
+        private void BuildTranscript()
+        {
+            _transcript.Dock = DockStyle.Fill;
+            _transcript.FlowDirection = FlowDirection.TopDown;
+            _transcript.WrapContents = false;
+            _transcript.AutoScroll = true;
+            _transcript.Padding = new Padding(18, 8, 18, 8);
+            _transcript.BackColor = ThemeManager.Palette.Window;
+            _transcript.Resize += (_, __) => RelayoutBubbles();
+            _transcript.Scroll += (_, __) =>
+            {
+                if (!_autoScrolling) _stickToBottom = IsNearTranscriptBottom();
+            };
+        }
 
-            _busy = true;
-            _askButton.Enabled = false;
-            _statusLabel.Text = "正在请求 AI…";
-            AppendMessage("【你】", question, ThemeManager.Palette.Accent);
-            _questionBox.Clear();
+        private void BuildComposer()
+        {
+            _composerHost.Dock = DockStyle.Bottom;
+            _composerHost.Height = 122;
+            _composerHost.Padding = new Padding(18, 8, 18, 12);
+            _composerHost.BackColor = ThemeManager.Palette.Window;
 
-            try
+            _composerCard.Dock = DockStyle.Fill;
+            _composerCard.BackColor = ThemeManager.Palette.Card;
+
+            _composerHint.Text = "Ctrl+Enter 发送 · 留空使用默认问题";
+            _composerHint.AutoSize = true;
+            _composerHint.Location = new Point(16, 68);
+            _composerHint.Font = new Font("Microsoft YaHei UI", 8F);
+            _composerHint.Tag = "muted";
+
+            _questionBox.Multiline = true;
+            _questionBox.BorderStyle = BorderStyle.None;
+            _questionBox.ScrollBars = ScrollBars.None;
+            _questionBox.Font = new Font("Microsoft YaHei UI", 10.5F);
+            _questionBox.Tag = "custom";
+            _questionBox.KeyDown += OnQuestionKeyDown;
+
+            _sendButton.Text = "发送";
+            _sendButton.Primary = true;
+            _sendButton.Size = new Size(84, 36);
+            _sendButton.Click += (_, __) => _ = AskAsync();
+
+            _stopButton.Text = "停止";
+            _stopButton.Danger = true;
+            _stopButton.Size = new Size(84, 36);
+            _stopButton.Visible = false;
+            _stopButton.Click += (_, __) => CancelStreaming();
+
+            _composerCard.Controls.AddRange(new Control[]
             {
-                var messages = _session.BuildMessages(question, _config.AiMaxContextTokens, _config.AiSystemPrompt);
-                var answer = await _llmService.SendAsync(_config, messages, _cancellation.Token);
-                if (string.IsNullOrWhiteSpace(answer)) answer = "（模型未返回内容）";
-                AppendMarkdownAnswer(answer);
-                _session.Commit(question, answer);
-            }
-            catch (OperationCanceledException)
-            {
-                // 窗口关闭导致的取消，无需提示
-            }
-            catch (Exception exception)
-            {
-                AppendMessage("【错误】", exception.Message, ThemeManager.Palette.Error);
-            }
-            finally
-            {
-                _busy = false;
-                if (!_closed && !IsDisposed)
-                {
-                    _askButton.Enabled = true;
-                    _statusLabel.Text = BuildStatusText();
-                    _questionBox.Focus();
-                }
-            }
+                _questionBox, _sendButton, _stopButton, _composerHint
+            });
+            _composerCard.Resize += (_, __) => LayoutComposer();
+            _composerHost.Controls.Add(_composerCard);
+            LayoutComposer();
+        }
+
+        private void LayoutComposer()
+        {
+            var scale = DeviceDpi / 96F;
+            var width = _composerCard.ClientSize.Width;
+            var height = _composerCard.ClientSize.Height;
+            var buttonLeft = Math.Max((int)Math.Round(120 * scale), width - (int)Math.Round(100 * scale));
+            _questionBox.SetBounds(
+                (int)Math.Round(16 * scale), (int)Math.Round(12 * scale),
+                Math.Max((int)Math.Round(120 * scale), buttonLeft - (int)Math.Round(28 * scale)),
+                Math.Max((int)Math.Round(36 * scale), height - (int)Math.Round(40 * scale)));
+            _sendButton.Location = new Point(buttonLeft, (int)Math.Round(10 * scale));
+            _stopButton.Location = new Point(buttonLeft, (int)Math.Round(10 * scale));
+            _composerHint.Location = new Point(
+                (int)Math.Round(16 * scale),
+                Math.Max((int)Math.Round(10 * scale), height - (int)Math.Round(24 * scale)));
         }
 
         private void OnQuestionKeyDown(object? sender, KeyEventArgs eventArgs)
@@ -243,49 +299,95 @@ namespace RapidOCR.Win.UI
             }
         }
 
-        private void AppendMessage(string prefix, string content, Color color)
+        private void OnThemeChanged(object? sender, EventArgs e)
         {
-            _outputBox.SelectionStart = _outputBox.TextLength;
-            _outputBox.SelectionLength = 0;
-            _outputBox.SelectionFont = _outputBox.Font;
-            _outputBox.SelectionColor = color;
-            _outputBox.AppendText(prefix + content + Environment.NewLine + Environment.NewLine);
-            _outputBox.SelectionColor = _outputBox.ForeColor;
-            _outputBox.ScrollToCaret();
+            ThemeManager.Apply(this);
         }
 
-        /// <summary>AI 回答按 Markdown 渲染，标题、列表、代码块等会转为富文本样式。</summary>
-        private void AppendMarkdownAnswer(string markdown)
+        public void ApplyTheme(ThemePalette palette)
         {
-            _outputBox.SelectionStart = _outputBox.TextLength;
-            _outputBox.SelectionLength = 0;
-            _outputBox.SelectionFont = _outputBox.Font;
-            _outputBox.SelectionColor = ThemeManager.Palette.Accent;
-            _outputBox.AppendText("【AI】" + Environment.NewLine);
-            _markdownRenderer.Append(markdown);
-            _outputBox.SelectionStart = _outputBox.TextLength;
-            _outputBox.SelectionLength = 0;
-            _outputBox.SelectionFont = _outputBox.Font;
-            _outputBox.SelectionColor = _outputBox.ForeColor;
-            _outputBox.AppendText(Environment.NewLine);
-            _outputBox.ScrollToCaret();
+            BackColor = palette.Window;
+            ForeColor = palette.TextPrimary;
+            _headerPanel.BackColor = palette.Window;
+            _contextHost.BackColor = palette.Window;
+            _transcript.BackColor = palette.Window;
+            _composerHost.BackColor = palette.Window;
+            _logoBox.BackColor = palette.Window;
+            _contextThumb.BackColor = palette.SurfaceAlt;
+            _questionBox.BackColor = palette.Card;
+            _questionBox.ForeColor = palette.TextPrimary;
+            _headerPanel.Invalidate();
         }
 
-        private string BuildStatusText()
+        private void SetContextImage(Bitmap screenshot)
         {
-            return $"上下文上限 {_config.AiMaxContextTokens} token · 仅本次会话 · 关闭后自动清空";
+            _contextText = null;
+            _contextImage = CreateChatImage(screenshot);
+
+            _previewImage?.Dispose();
+            _previewImage = new Bitmap(screenshot);
+            _contextThumb.Image = _previewImage;
+            _contextThumb.Visible = true;
+            _contextTypeLabel.Text = "截图上下文";
+            _contextPreviewLabel.Text = "已载入屏幕截图，可针对图片内容提问。";
+            LayoutContext();
+            UpdateSubtitle();
+        }
+
+        private void SetContextText(string selectedText)
+        {
+            _contextText = selectedText.Trim();
+            _contextImage = null;
+            _previewImage?.Dispose();
+            _previewImage = null;
+            _contextThumb.Image = null;
+            _contextThumb.Visible = false;
+            _contextTypeLabel.Text = "选中文字";
+            var preview = _contextText.Replace("\r", " ").Replace("\n", " ").Trim();
+            if (preview.Length > 180) preview = preview.Substring(0, 180) + "…";
+            _contextPreviewLabel.Text = preview;
+            LayoutContext();
+            UpdateSubtitle();
+        }
+
+        public void ReplaceImage(Bitmap screenshot)
+        {
+            if (IsDisposed) return;
+            CancelStreaming();
+            SetContextImage(screenshot);
+            ResetChat();
+        }
+
+        public void ReplaceTextContext(string selectedText)
+        {
+            if (IsDisposed) return;
+            CancelStreaming();
+            SetContextText(selectedText);
+            ResetChat();
+        }
+
+        private void UpdateSubtitle(string? status = null)
+        {
+            var mode = _contextImage != null ? "截图上下文" : "选中文字";
+            var model = string.IsNullOrWhiteSpace(_config.AiModel) ? "未配置模型" : _config.AiModel;
+            _subtitleLabel.Text = string.IsNullOrEmpty(status)
+                ? $"{mode} · {model} · 仅本次会话"
+                : $"{status} · {model}";
         }
 
         private void OnFormClosedEvent(object? sender, FormClosedEventArgs eventArgs)
         {
-            // 关闭即结束会话：取消在途请求并清空内存上下文
             _closed = true;
+            CancelStreaming();
             ThemeManager.ThemeChanged -= OnThemeChanged;
-            _cancellation.Cancel();
-            try { _markdownRenderer.Dispose(); } catch { }
             _session.Clear();
             _previewImage?.Dispose();
             _previewImage = null;
+            if (_logoBox.Image != null)
+            {
+                _logoBox.Image.Dispose();
+                _logoBox.Image = null;
+            }
         }
 
         private static ChatImage CreateChatImage(Bitmap screenshot)

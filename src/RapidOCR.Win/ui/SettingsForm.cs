@@ -93,7 +93,7 @@ namespace RapidOCR.Win.UI
             Result = config;
             _originalTheme = ThemeModes.Normalize(config.Theme);
 
-            Text = "RapidOCR 设置";
+            Text = "RapidOCR";
             Icon = AppIcon.Small;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
@@ -167,7 +167,7 @@ namespace RapidOCR.Win.UI
             _brandLogo.MouseDown += OnHeaderMouseDown;
             _brandLogo.Image = AppIcon.CreateBitmap(128);
 
-            _appTitle.Text = "RapidOCR 设置";
+            _appTitle.Text = "RapidOCR";
             _appTitle.AutoSize = true;
             _appTitle.Location = new Point(62, 9);
             _appTitle.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
@@ -225,7 +225,7 @@ namespace RapidOCR.Win.UI
                 _navPanel.Controls.Add(item);
             }
 
-            _versionLabel.Text = "V1.4.1";
+            _versionLabel.Text = "V1.5.0";
             _versionLabel.AutoSize = true;
             _versionLabel.Location = new Point(22, 500);
             _versionLabel.Tag = "muted";

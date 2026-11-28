@@ -39,15 +39,24 @@ namespace RapidOCR.Win.Core
         private const int ImageTokenEstimate = 1200;
         private const int MessageOverheadTokens = 6;
 
-        private readonly ChatImage _image;
+        private readonly ChatImage? _image;
+        private readonly string? _contextText;
         private readonly List<(string Question, string Answer)> _turns = new();
 
-        public ChatSession(ChatImage image)
+        public ChatSession(ChatImage image) : this(image, null)
+        {
+        }
+
+        /// <summary>支持截图上下文或纯文本上下文；两者都只保存在内存中。</summary>
+        public ChatSession(ChatImage? image, string? contextText)
         {
             _image = image;
+            _contextText = string.IsNullOrWhiteSpace(contextText) ? null : contextText.Trim();
         }
 
         public int TurnCount => _turns.Count;
+        public bool HasImage => _image != null;
+        public string? ContextText => _contextText;
 
         /// <summary>
         /// 构造本次请求消息。超出上下文上限时从第二轮开始丢弃最早的问答，
@@ -84,23 +93,32 @@ namespace RapidOCR.Win.Core
         private List<ChatMessage> Build(string question)
         {
             var messages = new List<ChatMessage>();
+            var composedQuestion = ComposeQuestion(question);
 
             if (_turns.Count == 0)
             {
-                messages.Add(new ChatMessage("user", question, _image));
+                messages.Add(new ChatMessage("user", composedQuestion, _image));
                 return messages;
             }
 
             for (var index = 0; index < _turns.Count; index++)
             {
                 var turn = _turns[index];
+                var turnQuestion = index == 0 ? ComposeQuestion(turn.Question) : turn.Question;
                 // 截图只跟随首轮消息，避免重复传输大图
-                messages.Add(new ChatMessage("user", turn.Question, index == 0 ? _image : null));
+                messages.Add(new ChatMessage("user", turnQuestion, index == 0 ? _image : null));
                 messages.Add(new ChatMessage("assistant", turn.Answer));
             }
 
             messages.Add(new ChatMessage("user", question));
             return messages;
+        }
+
+        /// <summary>划词模式下把选中文字附加到首轮问题，后续追问沿用首轮上下文。</summary>
+        private string ComposeQuestion(string question)
+        {
+            if (string.IsNullOrEmpty(_contextText)) return question;
+            return $"【选中文字】\n{_contextText}\n\n【问题】\n{question}";
         }
 
         private static int Estimate(IReadOnlyList<ChatMessage> messages, string systemPrompt)

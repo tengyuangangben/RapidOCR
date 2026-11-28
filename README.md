@@ -10,7 +10,7 @@
 
 # RapidOCR 轻量桌面 OCR 与翻译助手
 
-> 版本号：V1.4.1 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
+> 版本号：V1.5.0 &nbsp;|&nbsp; 作者：bobo &nbsp;|&nbsp; 平台：Windows 10/11（x64）
 
 ---
 
@@ -32,7 +32,9 @@ RapidOCR 是一款**常驻系统托盘、离线优先**的轻量桌面工具。�
 | 截图识别 | `Ctrl+Shift+A` | 框选屏幕区域 → 本地 OCR → 纯文本 + HTML 写入剪贴板 |
 | 截图翻译 | `Ctrl+Shift+F` | 框选区域 → 本地 OCR → 平台翻译模型 → 翻译浮窗（可复制译文） |
 | 划词翻译 | `Ctrl+Shift+D` | **先选中内容，再按快捷键**（或点击悬浮球「划」）直接翻译；优先读取真实选中文本，双击/三击/键盘选区均可 |
-| AI 解释 | `Ctrl+Shift+E` | 框选区域 → 打开 AI 问答窗口，图片随问题发送，支持多轮追问 |
+| AI 解释 | `Ctrl+Shift+E` | 有选中文字时解释选区，否则框选截图；图片或文字随问题发送，支持多轮追问 |
+| AI 流式对话 | - | 气泡式对话界面，回复按 SSE 流式增量输出并实时渲染 Markdown，可中途停止 |
+| 截图取消即停 | - | 系统截图按 Esc 取消后立即结束，不再等待超时，并保留原剪贴板内容 |
 | 桌面悬浮球 | - | 默认仅显示圆形 R 球，悬停径向展开五个功能按钮；可拖动、位置记忆、可隐藏 |
 | 翻译显示方式 | - | 支持「仅译文」与「原文对照」，原文对照按 OCR 行结构左右逐行对齐 |
 | 翻译浮窗拖拽 | - | 浮窗可按住标题栏拖动，Esc、右上角 × 关闭 |
@@ -64,7 +66,7 @@ RapidOCR 是一款**常驻系统托盘、离线优先**的轻量桌面工具。�
 - **系统交互**：Win32 API（`RegisterHotKey` 全局热键、`WH_MOUSE_LL` 鼠标钩子、剪贴板序列号、`TaskbarCreated` 消息、GDI 区域截图）
 - **网络访问**：`HttpClient` 直连平台 REST 接口，协议与 `asr-sdk-python` 保持一致
 - **截图来源**：Windows 系统截图 `ms-screenclip:`，失败时降级到 `snippingtool.exe`；划词翻译直接抓取拖选区域
-- **打包**：Inno Setup（`installer/rapidocr.iss` → `dist/RapidOCR-Setup.exe`）
+- **打包**：Inno Setup（`installer/rapidocr.iss` → `dist/RapidOCR-v{版本}-win-x64-Setup.exe`）
 
 > 说明：`asr-sdk-python` 是对平台 REST 的 Python 封装。本项目为 C# 桌面程序，直接按同一协议调用 `/v1/translate` 与 `/v1/chat/completions`，能力等价且无需捆绑 Python 运行时。
 
@@ -182,8 +184,8 @@ OCRAPP/
 ├── README.md                      # 项目主入口文档（本文件）
 ├── CHANGELOG.md                   # 版本变更日志
 ├── .gitignore                     # Git 忽略规则
-├── dist/                          # 打包产物
-│   └── RapidOCR-Setup.exe         # Inno Setup 生成的安装包
+├── dist/                          # 打包产物（不纳入 Git）
+│   └── RapidOCR-v1.5.0-win-x64-Setup.exe  # Inno Setup 生成的安装包
 ├── installer/
 │   └── rapidocr.iss               # Inno Setup 打包脚本
 ├── scripts/
@@ -213,7 +215,7 @@ OCRAPP/
 
 ### 方式一：安装包运行（终端用户）
 
-1. 双击运行 `dist/RapidOCR-Setup.exe`，按向导完成安装。
+1. 双击运行 `dist/RapidOCR-v{版本}-win-x64-Setup.exe`，按向导完成安装。
 2. 安装完成后启动程序，任务栏托盘区出现 RapidOCR 图标。
 3. 在托盘右键 →「设置」中填写平台接口地址与 API Key，按需调整快捷键。
 4. 使用对应快捷键触发截图识别、截图翻译、划词翻译或 AI 解释。
@@ -245,7 +247,7 @@ dotnet publish -c Release -r win-x64 --self-contained false
 ```bash
 # 先完成上面的 dotnet publish，再编译打包脚本
 iscc installer/rapidocr.iss
-# 产物输出到 dist/RapidOCR-Setup.exe
+# 产物输出到 dist/RapidOCR-v{版本}-win-x64-Setup.exe
 ```
 
 ### 设置说明
@@ -272,6 +274,8 @@ iscc installer/rapidocr.iss
 
 - **提供方**：模联平台（OpenAI 兼容）/ 自定义 OpenAI 兼容 / 自定义 Anthropic 兼容。
 - 选择模联平台时，复用「翻译服务」页的平台地址与 API Key；自定义时填写各自的地址、Key 与模型。
+- **上下文**：有选中文字时使用选区，否则截图；窗口顶部会显示当前上下文与缩略图/文字摘要。
+- **流式回复**：气泡式对话，回复实时增量输出；生成中可点击「停止」，完成后可复制单条回复或清空对话。
 - **上下文上限**：默认 8192 token，仅本次会话生效，关闭窗口即清空。
 - **系统提示词**：可自定义 AI 解释的角色与回答风格。
 
@@ -279,6 +283,7 @@ iscc installer/rapidocr.iss
 
 - **全局快捷键**：集中配置 OCR 识别（默认 `Ctrl+Shift+A`）、截图翻译（`Ctrl+Shift+F`）、划词翻译（`Ctrl+Shift+D`）、AI 解释（`Ctrl+Shift+E`）。
 - 点击输入框后按下组合键录入；Win 键需勾选右侧复选框。
+- AI 解释会优先读取当前选中文字，无选区时进入截图解释。
 - 保存时统一校验四个快捷键是否重复或冲突；后续新增功能会继续加入此页。
 
 **支持作者**
@@ -402,6 +407,7 @@ iscc installer/rapidocr.iss
 ## 六、文档索引
 
 - [CHANGELOG.md](CHANGELOG.md) —— 版本变更记录。
+- [docs/release-v1.5.0.md](docs/release-v1.5.0.md) —— v1.5.0 GitHub Release 发布说明与安装包校验信息。
 - [轻量桌面 OCR 程序方案与实现计划](.trae/documents/轻量桌面%20OCR%20程序方案与实现计划.md) —— 早期 OCR 方案对比与技术选型。
 
 ---

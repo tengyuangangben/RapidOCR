@@ -160,6 +160,7 @@ namespace RapidOCR.Win.UI
                     break;
 
                 case RichTextBox richTextBox:
+                    if (richTextBox.Tag as string == "custom") break;
                     richTextBox.BackColor = palette.Card;
                     richTextBox.ForeColor = palette.TextPrimary;
                     break;

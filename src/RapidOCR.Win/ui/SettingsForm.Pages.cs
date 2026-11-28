@@ -276,7 +276,7 @@ namespace RapidOCR.Win.UI
             var tips = CreateCard("小贴士", 380, 120);
             tips.Controls.Add(new Label
             {
-                Text = "• 划词翻译：先选中文字，再按快捷键直接翻译。\r\n• 保存时会统一校验四个快捷键是否重复或冲突。",
+                Text = "• 划词翻译：先选中文字，再按快捷键直接翻译。\r\n• AI 解释：有选中文字时优先解释选区，否则进入截图解释。\r\n• 保存时会统一校验四个快捷键是否重复或冲突。",
                 AutoSize = false,
                 Location = new Point(18, 50),
                 Size = new Size(560, 56),
@@ -402,7 +402,7 @@ namespace RapidOCR.Win.UI
 
             support.Controls.Add(new Label
             {
-                Text = "RapidOCR V1.4.1 · 作者 bobo",
+                Text = "RapidOCR V1.5.0 · 作者 bobo",
                 AutoSize = true,
                 Location = new Point(296, 268),
                 Font = new Font("Microsoft YaHei UI", 8.5F),

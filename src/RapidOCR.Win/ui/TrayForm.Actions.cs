@@ -29,7 +29,9 @@ namespace RapidOCR.Win.UI
 
             try
             {
-                var bitmap = await CaptureService.CaptureBySystemSnipAsync();
+                var capture = await CaptureService.CaptureBySystemSnipAsync();
+                if (capture.Canceled) return;
+                var bitmap = capture.Image;
                 if (bitmap == null)
                 {
                     ShowBalloon("未检测到截图");
@@ -75,7 +77,9 @@ namespace RapidOCR.Win.UI
 
             try
             {
-                var bitmap = await CaptureService.CaptureBySystemSnipAsync();
+                var capture = await CaptureService.CaptureBySystemSnipAsync();
+                if (capture.Canceled) return;
+                var bitmap = capture.Image;
                 if (bitmap == null)
                 {
                     ShowBalloon("未检测到截图");
@@ -107,7 +111,7 @@ namespace RapidOCR.Win.UI
             }
         }
 
-        /// <summary>AI 解释：系统截图后打开问答窗口，可基于截图多轮追问。</summary>
+        /// <summary>AI 解释：优先解释当前选中文字，未选中文字时截图解释；可基于上下文多轮追问。</summary>
         private async Task StartAiExplainAsync()
         {
             if (_capturing) return;
@@ -116,7 +120,17 @@ namespace RapidOCR.Win.UI
 
             try
             {
-                var bitmap = await CaptureService.CaptureBySystemSnipAsync();
+                // 优先读取真实选中文字：有选区时直接进入划词解释，不拉起系统截图
+                var selectedText = await ClipboardSelectionService.TryGetSelectedTextAsync();
+                if (!string.IsNullOrWhiteSpace(selectedText))
+                {
+                    ShowAiExplainWithText(selectedText);
+                    return;
+                }
+
+                var capture = await CaptureService.CaptureBySystemSnipAsync();
+                if (capture.Canceled) return;
+                var bitmap = capture.Image;
                 if (bitmap == null)
                 {
                     ShowBalloon("未检测到截图");
@@ -149,6 +163,22 @@ namespace RapidOCR.Win.UI
                 RestoreToolbar(toolbarWasVisible);
                 _capturing = false;
             }
+        }
+
+        /// <summary>打开或复用 AI 窗口，以选中文字作为上下文。</summary>
+        private void ShowAiExplainWithText(string selectedText)
+        {
+            if (_aiForm is { IsDisposed: false })
+            {
+                _aiForm.ReplaceTextContext(selectedText);
+                _aiForm.Activate();
+                return;
+            }
+
+            _aiForm = new AiExplainForm(_config, selectedText);
+            _aiForm.FormClosed += (_, __) => _aiForm = null;
+            _aiForm.Show();
+            _aiForm.Activate();
         }
 
         /// <summary>

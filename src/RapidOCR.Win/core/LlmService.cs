@@ -24,7 +24,7 @@ namespace RapidOCR.Win.Core
     /// <summary>一条对话消息。Image 仅附加在首条用户消息上。</summary>
     internal sealed record ChatMessage(string Role, string Text, ChatImage? Image = null);
 
-    internal sealed class LlmService
+    internal sealed partial class LlmService
     {
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(180) };
 

@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -66,7 +67,7 @@ namespace RapidOCR.Win.UI
             _menu.Items.Add(new ToolStripMenuItem("截图识别", null, (_, __) => _ = StartOcrAsync()));
             _menu.Items.Add(new ToolStripMenuItem("截图翻译", null, (_, __) => _ = StartScreenshotTranslateAsync()));
             _menu.Items.Add(_selectionMenuItem);
-            _menu.Items.Add(new ToolStripMenuItem("AI 解释", null, (_, __) => _ = StartAiExplainAsync()));
+            _menu.Items.Add(new ToolStripMenuItem("AI 解释（截图 / 划词）", null, (_, __) => _ = StartAiExplainAsync()));
             _menu.Items.Add(_toolbarMenuItem);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(new ToolStripMenuItem("设置", null, (_, __) => ShowSettings()));
@@ -192,16 +193,35 @@ namespace RapidOCR.Win.UI
         private void ShowSettings()
         {
             _hotkeys.UnregisterAll();
-            using var form = new SettingsForm(_config);
-            var result = form.ShowDialog();
 
-            if (result == DialogResult.OK)
+            // 从置顶悬浮球打开时，先隐藏悬浮球并让设置窗口置顶，确保窗口出现在最前
+            var toolbarWasVisible = _toolbar is { IsDisposed: false, Visible: true };
+            if (toolbarWasVisible) _toolbar!.Hide();
+
+            try
             {
-                _config = form.Result;
-                _config.Save(Path.Combine(_appRoot, "settings.json"));
-                ThemeManager.SetMode(_config.Theme);
-                ApplyAutoStart(_config.AutoStart);
-                if (_config.CleanImagesOnStart) CleanCache();
+                using var form = new SettingsForm(_config);
+                form.TopMost = true;
+                form.Shown += (_, __) =>
+                {
+                    try { SetForegroundWindow(form.Handle); } catch { }
+                    form.Activate();
+                    form.BringToFront();
+                };
+
+                var result = form.ShowDialog();
+
+                if (result == DialogResult.OK)
+                {
+                    _config = form.Result;
+                    _config.Save(Path.Combine(_appRoot, "settings.json"));
+                    ThemeManager.SetMode(_config.Theme);
+                    ApplyAutoStart(_config.AutoStart);
+                    if (_config.CleanImagesOnStart) CleanCache();
+                }
+            }
+            finally
+            {
                 ApplyToolbarVisibility();
             }
 
@@ -320,6 +340,9 @@ namespace RapidOCR.Win.UI
             }
             catch { }
         }
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
 
         /// <summary>删除原图及 OCR 服务产生的缩放图、增强图，避免缓存膨胀。</summary>
         private static void TryDeleteCaptureFiles(string? filePath)

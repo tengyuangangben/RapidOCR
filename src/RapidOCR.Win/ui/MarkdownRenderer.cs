@@ -25,7 +25,7 @@ namespace RapidOCR.Win.UI
         private static Color InlineCodeColor => Palette.Error;
         private static Color InlineCodeBackground => Palette.SurfaceHover;
         private static Color CodeBlockColor => Palette.TextSecondary;
-        private static Color CodeBlockBackground => Palette.Input;
+        private static Color CodeBlockBackground => Palette.SurfaceAlt;
 
         private static readonly string[] InlineMarkers = { "***", "___", "**", "__", "~~", "`", "*", "_", "[", "\\" };
 
@@ -108,12 +108,6 @@ namespace RapidOCR.Win.UI
 
         private int AppendCodeBlock(string[] lines, int start)
         {
-            var language = lines[start].TrimStart().TrimStart('`', '~').Trim();
-            if (!string.IsNullOrWhiteSpace(language))
-            {
-                AppendText(language + Environment.NewLine, 9F, FontStyle.Regular, MutedColor, true, CodeBlockBackground);
-            }
-
             var index = start + 1;
             while (index < lines.Length && !IsCodeFence(lines[index].TrimStart()))
             {

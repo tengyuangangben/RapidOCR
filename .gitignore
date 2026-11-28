@@ -20,8 +20,8 @@ data/
 DEBUG/
 backup/
 
-# 安装包中间产物（保留 dist 下的最终安装包）
-dist/*.tmp
+# 安装包等打包产物（不纳入 Git，发布时上传 GitHub Release）
+dist/
 
 # Python
 __pycache__/

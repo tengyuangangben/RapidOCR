@@ -7,6 +7,7 @@
 // 依赖关系: System.Drawing、System.Windows.Forms、user32.dll（剪贴板序列号）
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -16,48 +17,181 @@ using System.Windows.Forms;
 
 namespace RapidOCR.Win.Core
 {
+    /// <summary>系统截图的结果：Canceled 为 true 表示用户主动取消，调用方应静默结束。</summary>
+    internal sealed record SnipCaptureResult(Bitmap? Image, bool Canceled)
+    {
+        public static SnipCaptureResult Success(Bitmap image) => new(image, false);
+        public static SnipCaptureResult Cancel() => new(null, true);
+        public static SnipCaptureResult Failure() => new(null, false);
+    }
+
     internal static class CaptureService
     {
         [DllImport("user32.dll")]
         private static extern uint GetClipboardSequenceNumber();
 
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out WindowRect rect);
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WindowRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
         /// <summary>
-        /// 拉起 Windows 系统截图工具，等待截图写入剪贴板后取图。
-        /// 必须在 UI 线程调用（剪贴板访问要求 STA）。超时返回 null。
+        /// 拉起 Windows 系统截图工具并等待截图写入剪贴板。
+        /// 通过「截图工具前台窗口 + 全屏遮罩窗口是否可见」判断取消：
+        /// 用户按 Esc 后遮罩消失且剪贴板没有新图片，立即返回取消。
         /// </summary>
-        public static async Task<Bitmap?> CaptureBySystemSnipAsync(int timeoutSeconds = 25)
+        public static async Task<SnipCaptureResult> CaptureBySystemSnipAsync(int timeoutSeconds = 25)
         {
             var sequenceStart = GetClipboardSequenceNumber();
-            try { Clipboard.Clear(); } catch { }
+            var startedUtc = DateTime.UtcNow;
 
             LaunchSystemSnip();
 
-            var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+            var deadline = startedUtc.AddSeconds(timeoutSeconds);
+            var activitySeen = false;
+            var lastActivityUtc = DateTime.MinValue;
+            var lastOverlayCheckUtc = DateTime.MinValue;
+            var overlayVisible = false;
+
             while (DateTime.UtcNow < deadline)
             {
                 // 使用异步等待，避免阻塞托盘消息循环
-                await Task.Delay(150);
+                await Task.Delay(100);
 
-                var sequenceNow = GetClipboardSequenceNumber();
-                if (sequenceNow == sequenceStart) continue;
+                var image = TryReadClipboardImage(sequenceStart);
+                if (image != null) return SnipCaptureResult.Success(image);
 
-                Image? clipboardImage = null;
+                var now = DateTime.UtcNow;
+                if ((now - lastOverlayCheckUtc).TotalMilliseconds >= 150)
+                {
+                    lastOverlayCheckUtc = now;
+                    overlayVisible = HasVisibleSnipOverlay();
+                }
+
+                // 只以全屏截图遮罩是否可见作为活动信号，避免 SnippingTool 进程常驻导致一直等到超时
+                var activity = overlayVisible;
+                if (activity)
+                {
+                    activitySeen = true;
+                    lastActivityUtc = now;
+                    continue;
+                }
+
+                // 截图遮罩已经消失，先给剪贴板一个短暂的写入窗口，再判定为取消
+                if (activitySeen && (now - lastActivityUtc).TotalMilliseconds >= 250)
+                {
+                    var lateImage = await WaitForClipboardImageAsync(sequenceStart, 450).ConfigureAwait(true);
+                    return lateImage != null ? SnipCaptureResult.Success(lateImage) : SnipCaptureResult.Cancel();
+                }
+
+                // 截图工具始终没有出现，视为启动失败或瞬间取消，静默结束
+                if (!activitySeen && (now - startedUtc).TotalSeconds >= 6)
+                {
+                    return SnipCaptureResult.Cancel();
+                }
+            }
+
+            return SnipCaptureResult.Failure();
+        }
+
+        private static async Task<Bitmap?> WaitForClipboardImageAsync(uint sequenceStart, int timeoutMilliseconds)
+        {
+            var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
+            while (DateTime.UtcNow < deadline)
+            {
+                var image = TryReadClipboardImage(sequenceStart);
+                if (image != null) return image;
+                await Task.Delay(60);
+            }
+            return null;
+        }
+
+        private static Bitmap? TryReadClipboardImage(uint sequenceStart)
+        {
+            if (GetClipboardSequenceNumber() == sequenceStart) return null;
+
+            Image? clipboardImage = null;
+            try
+            {
+                if (Clipboard.ContainsImage()) clipboardImage = Clipboard.GetImage();
+            }
+            catch
+            {
+                clipboardImage = null;
+            }
+
+            if (clipboardImage == null) return null;
+            try { return Normalize(clipboardImage); }
+            finally { clipboardImage.Dispose(); }
+        }
+
+        /// <summary>判断当前是否有覆盖屏幕的系统截图遮罩窗口。</summary>
+        private static bool HasVisibleSnipOverlay()
+        {
+            var screens = Screen.AllScreens;
+            var found = false;
+
+            EnumWindows((window, _) =>
+            {
+                if (!IsWindowVisible(window)) return true;
+
+                GetWindowThreadProcessId(window, out var processId);
+                if (processId == 0) return true;
+
+                string processName;
                 try
                 {
-                    if (Clipboard.ContainsImage()) clipboardImage = Clipboard.GetImage();
+                    using var process = System.Diagnostics.Process.GetProcessById((int)processId);
+                    processName = process.ProcessName;
                 }
                 catch
                 {
-                    clipboardImage = null;
+                    return true;
                 }
 
-                if (clipboardImage == null) continue;
+                if (!IsSnipProcessName(processName)) return true;
+                if (!GetWindowRect(window, out var rect)) return true;
 
-                try { return Normalize(clipboardImage); }
-                finally { clipboardImage.Dispose(); }
-            }
+                var width = rect.Right - rect.Left;
+                var height = rect.Bottom - rect.Top;
+                foreach (var screen in screens)
+                {
+                    if (width >= screen.Bounds.Width * 0.8 && height >= screen.Bounds.Height * 0.8)
+                    {
+                        found = true;
+                        return false;
+                    }
+                }
 
-            return null;
+                return true;
+            }, IntPtr.Zero);
+
+            return found;
+        }
+
+        private static bool IsSnipProcessName(string processName)
+        {
+            return processName.Contains("SnippingTool", StringComparison.OrdinalIgnoreCase)
+                || processName.Contains("ScreenSketch", StringComparison.OrdinalIgnoreCase)
+                || processName.Contains("ScreenClipping", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
